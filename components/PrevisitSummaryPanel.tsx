@@ -1,4 +1,5 @@
 "use client";
+import { AppSelect } from "@/components/AppSelect";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiRequestError } from "@/lib/api";
@@ -105,11 +106,11 @@ export function PrevisitSummaryPanel({ userId, patientId }: { userId: string; pa
   return <div className="previsit-panel">
     <section className="previsit-card">
       <label htmlFor="previsit-days">요약할 기간</label>
-      <select id="previsit-days" value={days} disabled={busy} onChange={e => {
+      <AppSelect id="previsit-days" value={days} disabled={busy} onChange={e => {
         setDays(Number(e.target.value)); requestKey.current = "";
       }}>
         <option value={7}>최근 7일</option><option value={14}>최근 14일</option><option value={30}>최근 30일</option>
-      </select>
+      </AppSelect>
       <p>작성한 건강기록에서 진료 전에 함께 확인할 내용을 정리해요. 기록을 수정·삭제하면 요약을 다시 만들어 주세요.</p>
       <button className="btn primary" disabled={busy} onClick={create}>
         {posting ? "요약 요청 중…" : "현재 기록으로 요약 만들기"}

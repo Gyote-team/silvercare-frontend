@@ -1,4 +1,5 @@
 "use client";
+import { AppSelect } from "@/components/AppSelect";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -24,12 +25,13 @@ export default function PrevisitPage() {
     api<CareRelation[]>("/api/care-relations", { signal: controller.signal }).then(rows => {
       if (controller.signal.aborted) return;
       const active = rows.filter(row => row.status === "ACTIVE");
-      setTargets(active); setPatientId(active.length === 1 ? active[0].patientId : ""); setReadyFor(me.id);
+      const requested = new URLSearchParams(window.location.search).get("patientId");
+      setTargets(active); setPatientId(active.some(row => row.patientId === requested) ? requested! : active.length === 1 ? active[0].patientId : ""); setReadyFor(me.id);
     }).catch(() => { if (!controller.signal.aborted) setMessage("연결된 개인을 불러오지 못했어요. 새로고침해 주세요."); });
     return () => controller.abort();
   }, [me]);
   const ready = !!me && readyFor === me.id;
-  return <PhoneFrame tab="home" userName={me?.name} scrollClassName="previsit-screen">
+  return <PhoneFrame tab="home" userName={me?.name} userRole={me?.role} scrollClassName="previsit-screen">
     <Link href="/home" className="previsit-back">‹ 홈으로</Link>
     <header><span className="previsit-eyebrow">진료를 준비하는 작은 정리</span><h1>진료 전 요약</h1>
       <p>흩어져 있던 건강기록을 모아<br />의료진에게 전할 내용을 확인해요.</p></header>
@@ -37,10 +39,10 @@ export default function PrevisitPage() {
     {message && <p role="alert">{message}</p>}
     {me?.role === "CAREGIVER" && ready && <section className="previsit-card">
       <label htmlFor="previsit-patient">요약할 개인</label>
-      <select id="previsit-patient" value={patientId} onChange={e => setPatientId(e.target.value)}>
+      <AppSelect id="previsit-patient" value={patientId} onChange={e => setPatientId(e.target.value)}>
         <option value="">개인을 선택해 주세요</option>
         {targets.map(row => <option key={row.id} value={row.patientId}>{row.counterpartName}</option>)}
-      </select>
+      </AppSelect>
       {!targets.length && <p>연결된 개인이 없어요. 홈에서 개인과 연결한 뒤 이용해 주세요.</p>}
     </section>}
     {me && ready && (me.role === "PATIENT" || !!patientId) &&

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { AiResultStatusNotice } from "@/components/AiResultStatusNotice";
 import { PhoneFrame } from "@/components/PhoneFrame";
 import {
   API_BASE,
@@ -97,7 +98,7 @@ export default function AiDocumentDetailPage() {
   const returnsToCandidate = /^\/action-items\/[a-f0-9-]{36}(?:\?|$)/i.test(requestedReturnTo ?? "");
   const backHref = returnsToChat || returnsToCandidate ? requestedReturnTo! : visitHref ?? documentsHref;
   const backLabel = returnsToChat ? "← 채팅으로 돌아가기"
-    : returnsToCandidate ? "← 할 일 후보로 돌아가기" : visitHref ? "← 방문 상세로 돌아가기" : "← 문서함";
+    : returnsToCandidate ? "← 확인할 안내로 돌아가기" : visitHref ? "← 방문 상세로 돌아가기" : "← 문서함";
   const [detail, setDetail] = useState<AiDocumentDetailResponse | null>(null);
   const [sections, setSections] = useState<AiDocumentSectionsResponse | null>(null);
   const [status, setStatus] = useState<AiDocumentExplanationStatusResponse | null>(null);
@@ -109,6 +110,7 @@ export default function AiDocumentDetailPage() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [citationError, setCitationError] = useState("");
+  const [refresh, setRefresh] = useState(0);
   const [expandedCitationId, setExpandedCitationId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -119,6 +121,8 @@ export default function AiDocumentDetailPage() {
     let cancelled = false;
     setLoading(true);
     setError("");
+    setStatus(null); setDetail(null); setSections(null); setCitations(null); setFacts(null);
+    setOpenedPage(null); setExpandedCitationId(null); setCitationError("");
 
     async function load() {
       const nextStatus = await fetchAiDocumentExplanationStatus(documentId);
@@ -165,7 +169,7 @@ export default function AiDocumentDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [documentId, me]);
+  }, [documentId, me, refresh]);
 
   if (loadingMe || !me || loading) {
     return (
@@ -223,7 +227,7 @@ export default function AiDocumentDetailPage() {
   }
 
   return (
-    <PhoneFrame tab="documents" chatLocked={me.role === "CAREGIVER"} userName={me.name}>
+    <PhoneFrame tab="documents" chatLocked={me.role === "CAREGIVER"} userName={me.name} userRole={me.role} scrollClassName="document-detail-screen">
       <Link href={backHref} className="document-back">
         {backLabel}
       </Link>
@@ -232,12 +236,11 @@ export default function AiDocumentDetailPage() {
       {status && status.jobStatus !== "SUCCEEDED" ? (
         <section className="card document-status-card">
           <span className="tag orange">{jobStatusLabel(status.jobStatus)}</span>
-          <h3>AI 설명을 준비하고 있어요.</h3>
-          {status.currentStep ? <p>현재 단계: {status.currentStep}</p> : null}
-          {status.progress !== null ? <p>진행률: {status.progress}%</p> : null}
-          {status.failedStep ? <p>실패 단계: {status.failedStep}</p> : null}
-          {status.errorCode ? <p>오류 코드: {status.errorCode}</p> : null}
-          {status.retryable ? <p>잠시 후 다시 확인해 주세요.</p> : null}
+          <h2>{status.jobStatus === "FAILED" ? "설명을 준비하지 못했어요" : status.jobStatus === "CANCELED" ? "설명 만들기가 취소됐어요" : "서류를 읽고 설명을 준비하고 있어요"}</h2>
+          <p>{status.jobStatus === "FAILED" ? "잠시 후 상태를 다시 확인해 주세요. 원본 서류도 함께 확인해 보세요." : status.jobStatus === "CANCELED" ? "문서함에서 서류 상태를 확인해 주세요." : "완료되면 이 화면에서 원문과 설명을 함께 볼 수 있어요."}</p>
+          {status.progress !== null && status.jobStatus !== "FAILED" && status.jobStatus !== "CANCELED" ? <progress aria-label="설명 준비 진행률" max={100} value={Math.min(100, Math.max(0, status.progress))} /> : null}
+          <button className="btn-out" type="button" disabled={loading} onClick={() => setRefresh(value => value + 1)}>상태 다시 확인</button>
+          {status.originalDocumentUrl && <a className="btn-secondary" href={`${API_BASE}${status.originalDocumentUrl}`} target="_blank" rel="noreferrer">원문 문서 보기</a>}
         </section>
       ) : null}
 
@@ -251,6 +254,7 @@ export default function AiDocumentDetailPage() {
             <span className="tag orange">{jobStatusLabel(detail.jobStatus)}</span>
           </section>
 
+          <AiResultStatusNotice jobStatus={detail.jobStatus} resultStatus={detail.resultStatus} />
           {detail.content ? (
             <section className="card document-detail-content">
               <h2>AI 설명</h2>

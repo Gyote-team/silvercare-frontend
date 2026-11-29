@@ -1,16 +1,20 @@
 "use client";
+import { AppSelect } from "@/components/AppSelect";
 import "./records.css";
 import { useEffect, useRef, useState } from "react";
 import { PhoneFrame } from "@/components/PhoneFrame";
 import { RecordActions } from "@/components/RecordActions";
 import { VoiceRecorder } from "@/components/VoiceRecorder";
 import { api, ApiRequestError, type CareRelation, type HealthRecord, type HealthRecordPage } from "@/lib/api";
+import { useEasyMode } from "@/lib/useEasyMode";
 import { useMe } from "@/lib/useMe";
 
 const emptyPage: HealthRecordPage = { items: [], nextCursor: null, hasNext: false };
 
 export default function RecordsPage() {
   const { me, loading } = useMe();
+  const easy = useEasyMode();
+  const [inputMethod, setInputMethod] = useState<"text" | "voice" | null>(null);
   const [targets, setTargets] = useState<CareRelation[]>([]);
   const [patientId, setPatientId] = useState("");
   const [ready, setReady] = useState(false);
@@ -25,6 +29,7 @@ export default function RecordsPage() {
   const [reload, setReload] = useState(0);
   const generation = useRef(0);
   const caregiver = me?.role === "CAREGIVER";
+  const activeInput = voiceBusy ? "voice" : editing ? "text" : inputMethod ?? (text.trim() ? "text" : null);
   const canWrite = ready && (!caregiver || !!patientId);
   const targetName = caregiver ? targets.find((row) => row.patientId === patientId)?.counterpartName : me?.name;
   const hasTopic = (topic: string) => text.split("\n").some((line) => line.trimStart().startsWith(topic + ":"));
@@ -68,7 +73,7 @@ export default function RecordsPage() {
       if (cancelled) return;
       const active = [...new Map(rows.filter((r) => r.status === "ACTIVE").map((r) => [r.patientId, r])).values()];
       setTargets(active);
-      const stored = sessionStorage.getItem(`records-target:${me.id}`);
+      const stored = new URLSearchParams(window.location.search).get("patientId") ?? sessionStorage.getItem(`records-target:${me.id}`);
       setPatientId(active.some((r) => r.patientId === stored) ? stored! : active[0]?.patientId ?? "");
       setReady(true);
     }).catch(() => { if (!cancelled) setMessage("연결된 개인을 불러오지 못했습니다. 페이지를 다시 열어 주세요."); });
@@ -149,22 +154,28 @@ export default function RecordsPage() {
   }
 
   if (loading || !me) return <PhoneFrame tab="records"><p className="page-sub">불러오는 중…</p></PhoneFrame>;
-  return <PhoneFrame tab="records" scrollClassName="records-screen" chatLocked={caregiver} userName={me.name}>
+  return <PhoneFrame tab="records" scrollClassName="records-screen" chatLocked={caregiver} userName={me.name} userRole={me.role}>
     <header className="records-heading">
     <span className="records-eyebrow">하루하루 쌓이는 건강</span>
-    <div className="page-title">{caregiver ? "보호자 건강기록" : "내 건강기록"}</div>
+    <h1 className="page-title">{caregiver ? "건강기록 함께 적기" : "내 건강기록"}</h1>
     <p className="records-intro">작은 변화도 놓치지 않도록, 오늘의 몸 상태를 남겨 보세요.</p>
     </header>
     {caregiver ? <section className="card records-target">
       <label htmlFor="record-patient">기록할 개인</label>
-      <select id="record-patient" value={patientId} disabled={busy || voiceBusy || !ready}
+      <AppSelect id="record-patient" value={patientId} disabled={busy || voiceBusy || !ready}
         onChange={(e) => changeTarget(e.target.value)}>
         {!targets.length ? <option value="">연결된 개인이 없습니다</option> : null}
         {targets.map((r) => <option key={r.patientId} value={r.patientId}>{r.counterpartName}</option>)}
-      </select>
+      </AppSelect>
       {ready && !targets.length ? <p>개인과 연결한 뒤 기록할 수 있어요. 본인 기록은 계정 메뉴에서 개인 계정으로 전환해 주세요.</p> : null}
     </section> : <div className="records-owner"><span className="records-avatar">{me.name.slice(0,1)}</span><div><strong>{me.name} 님의 건강기록</strong><span>보호자 연결 없이도 혼자 기록하고 관리할 수 있어요.</span></div></div>}
-    {canWrite ? <section className="records-compose">
+    {canWrite && easy && <section className="easy-method-picker" aria-label="건강기록 작성 방법">
+      <h2>어떻게 기록할까요?</h2>
+      <button type="button" aria-pressed={activeInput === "text"} disabled={busy || voiceBusy} onClick={() => setInputMethod("text")}>✎ 직접 적기</button>
+      <button type="button" aria-pressed={activeInput === "voice"} disabled={busy || voiceBusy || !!editing} onClick={() => setInputMethod("voice")}>🎙 말로 남기기</button>
+      <p>방법을 바꿔도 작성 중인 내용은 유지돼요.</p>
+    </section>}
+    {canWrite ? <section className="records-compose" hidden={easy && activeInput !== "text"}>
       <div className="records-compose-top"><span className="records-compose-icon" aria-hidden="true">✎</span><span>{editing ? "기록을 다듬어요" : "오늘은 어떠셨나요?"}</span><span className="records-date">{new Date().toLocaleDateString("ko-KR",{month:"long",day:"numeric"})}</span></div>
       {caregiver ? <p className="records-writer">{targetName} 님의 기록 · 작성자 {me.name}</p> : null}
       <label htmlFor="record-body">{editing ? "기록 수정" : "오늘의 건강 상태"}</label>
@@ -182,10 +193,10 @@ export default function RecordsPage() {
       {editing ? <button className="btn-out" disabled={busy} onClick={() => { setEditing(null); setText(""); }}>수정 취소</button> : null}
     </section> : null}
     {message ? <p className="msg" role="status">{message}</p> : null}
-    {canWrite && <VoiceRecorder key={`${me.id}:${patientId}`} patientId={caregiver ? patientId : undefined} disabled={busy || fetching || !!editing} onBusyChange={setVoiceBusy} onSaved={() => {
+    {canWrite && <div hidden={easy && activeInput !== "voice"}><VoiceRecorder key={`${me.id}:${patientId}`} patientId={caregiver ? patientId : undefined} disabled={busy || fetching || !!editing} onBusyChange={setVoiceBusy} onSaved={() => {
       const token=generation.current;
       api<HealthRecordPage>(listPath()).then(result=>{if(token===generation.current){setPage(result);setListLoaded(true);}}).catch(()=>setMessage("음성 기록을 저장했어요. 최근 목록은 다시 불러와 주세요."));
-    }} />}
+    }} /></div>}
     <div className="records-list-heading"><h2>최근 건강기록</h2><span>최신순</span></div>
     {fetching && !page.items.length ? <p>불러오는 중…</p> : null}
     {!fetching && canWrite && listLoaded && !page.items.length ? <section className="records-empty"><span className="records-empty-icon" aria-hidden="true">✎</span><strong>첫 건강기록을 남겨 보세요</strong><p>오늘 남긴 기록이 다음 진료 때<br />몸 상태를 설명하는 데 도움이 돼요.</p></section> : null}

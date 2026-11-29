@@ -78,6 +78,7 @@ export function AccountMenu({ userName }: { userName: string }) {
     setSwitching(true);
     try {
       await switchAccount(switchTarget);
+      try { sessionStorage.setItem("silvercare:role-switch", switchTarget); } catch { /* 전환 완료 후 저장 제한으로 이동을 막지 않는다. */ }
       window.location.href = "/home";
     } catch (error) {
       setSwitching(false);
@@ -109,7 +110,7 @@ export function AccountMenu({ userName }: { userName: string }) {
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        {userName.slice(0, 1)}
+        <span>{userName.slice(0, 1)}</span><span className="easy-copy account-menu-caption">계정</span>
       </button>
       {open ? (
         <div className="account-dropdown" role="menu">

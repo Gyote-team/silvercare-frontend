@@ -1,4 +1,5 @@
 "use client";
+import { AppSelect } from "@/components/AppSelect";
 
 import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -16,7 +17,9 @@ import {
   type CareRelation,
   type MedicalDocumentListItem
 } from "@/lib/api";
+import { useEasyMode } from "@/lib/useEasyMode";
 import { useMe } from "@/lib/useMe";
+import type { VisitPage } from "@/lib/visits";
 
 const documentTypeLabels: Record<string, string> = {
   LAB_RESULT: "검사결과지",
@@ -32,6 +35,8 @@ function documentTypeLabel(type: string) {
 
 function documentStatusLabel(document: AiDocumentListItem) {
   if (document.jobStatus === "SUCCEEDED") {
+    if (document.resultStatus === "PARTIAL") return "일부 내용 확인";
+    if (document.resultStatus === "INSUFFICIENT") return "근거 부족";
     return document.resultStatus === "COMPLETE" ? "AI 설명 완료" : "AI 설명 확인";
   }
   if (document.jobStatus === "RUNNING") {
@@ -65,7 +70,7 @@ const pendingStatusLabels: Record<string, string> = {
 };
 
 // 업로드할 때 고를 수 있는 진료 방문
-type VisitOption = { visitId: string; visitedOn: string | null };
+type VisitOption = { visitId: string; visitedOn: string | null; hospitalName?: string | null; department?: string | null };
 
 // 어느 환자의 문서 목록인지 함께 기억하는 조회 결과
 type MedicalDocumentsState = {
@@ -74,18 +79,6 @@ type MedicalDocumentsState = {
   failed: boolean;
 };
 
-// 문서 목록에서 방문을 중복 없이 모아 진료일 최신순으로 정렬한다
-function collectVisits(items: MedicalDocumentListItem[]): VisitOption[] {
-  const visits = new Map<string, VisitOption>();
-  items.forEach((item) => {
-    if (!visits.has(item.visitId)) {
-      visits.set(item.visitId, { visitId: item.visitId, visitedOn: item.visitedOn });
-    }
-  });
-  return Array.from(visits.values()).sort((a, b) =>
-    (b.visitedOn ?? "").localeCompare(a.visitedOn ?? "")
-  );
-}
 
 // 업로드 중복 방지용 키를 만든다(randomUUID가 없는 HTTP 환경은 시간+난수)
 function createIdempotencyKey() {
@@ -110,17 +103,45 @@ function uploadErrorMessage(reason: unknown) {
 
 // 진료일·문서 종류·파일을 골라 문서를 올리는 영역
 function UploadZone({
-  visits,
-  loading,
-  loadFailed,
+  patientId,
   onUploaded
 }: {
-  visits: VisitOption[];
-  loading: boolean;
-  loadFailed: boolean;
+  patientId?: string;
   onUploaded: () => void;
 }) {
   const router = useRouter();
+  const easy = useEasyMode();
+  const [step, setStep] = useState(0);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const [visits, setVisits] = useState<VisitOption[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true); setLoadFailed(false); setVisits([]);
+    async function load() {
+      const found: VisitOption[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < 100; page++) {
+        const query = new URLSearchParams({ size: "100", includeCanceled: "false" });
+        if (patientId) query.set("patientId", patientId);
+        if (cursor) query.set("cursor", cursor);
+        const result = await api<VisitPage>(`/api/visits?${query}`, { signal: controller.signal });
+        found.push(...result.items.map(visit => ({ visitId: visit.visitId, visitedOn: visit.visitedOn, hospitalName: visit.hospitalName, department: visit.department })));
+        if (!result.hasNext) {
+          if (!controller.signal.aborted) setVisits(found);
+          return;
+        }
+        if (!result.nextCursor || result.nextCursor === cursor) throw new Error("invalid cursor");
+        cursor = result.nextCursor;
+      }
+      throw new Error("too many visits");
+    }
+    void load().catch(() => { if (!controller.signal.aborted) setLoadFailed(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [patientId, attempt]);
   const fileInput = useRef<HTMLInputElement>(null);
   const [visitId, setVisitId] = useState("");
   const [docType, setDocType] = useState("");
@@ -132,6 +153,13 @@ function UploadZone({
   const selectedVisitId = visits.some((visit) => visit.visitId === visitId)
     ? visitId
     : visits[0]?.visitId ?? "";
+
+  useEffect(() => {
+    if (easy && stepHeading.current) {
+      stepHeading.current.focus({ preventScroll: true });
+      stepHeading.current.scrollIntoView({ block: "start" });
+    }
+  }, [easy, step, visits.length]);
 
   // 고른 파일과 중복 방지 키를 비운다
   function clearFile() {
@@ -159,7 +187,7 @@ function UploadZone({
     setUploading(true);
     try {
       await uploadDocument(selectedVisitId, file, idempotencyKey, docType || undefined);
-      clearFile();
+      clearFile(); setStep(easy ? 3 : 0);
       setMessage("문서를 올렸어요. AI 분석이 끝나면 아래 목록에 표시돼요.");
       onUploaded();
     } catch (caught) {
@@ -176,20 +204,24 @@ function UploadZone({
   return (
     <div className="doc-upload-zone">
       <div className="icon-circle">📷</div>
-      <h4>사진 촬영 또는 파일 업로드</h4>
-      <p>검사결과지 · 처방전 · 퇴원안내서 지원</p>
+      <h2>병원 서류 올리기</h2>
+      <p>검사결과지·처방전·진료 안내문을 사진이나 PDF로 올려 주세요.</p>
       {loading ? <p className="hint">진료 정보를 불러오는 중…</p> : null}
       {loadFailed ? (
-        <p className="msg error">진료 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>
+        <div role="alert"><p>병원 방문을 불러오지 못했어요.</p><button className="btn-out" type="button" onClick={() => setAttempt(value => value + 1)}>방문 다시 확인</button></div>
       ) : null}
       {!loading && !loadFailed && visits.length === 0 ? (
-        <p className="hint">진료 방문이 등록된 뒤에 문서를 올릴 수 있어요.</p>
+        <p className="hint">서류를 연결할 병원 방문을 먼저 추가해 주세요. <Link className="document-visit-link" href={patientId ? `/timeline?patientId=${encodeURIComponent(patientId)}` : "/timeline"}>병원 방문 추가하러 가기 ›</Link></p>
       ) : null}
       {visits.length > 0 ? (
         <>
+          {easy && <ol className="easy-steps" aria-label="서류 올리기 순서">{["방문 선택", "파일 선택", "확인·올리기"].map((label, index) => <li key={label} aria-current={Math.min(step, 2) === index ? "step" : undefined}>{index + 1}. {label}</li>)}</ol>}
+          {easy && <h3 className="easy-step-title" tabIndex={-1} ref={stepHeading}>{["어느 방문의 서류인가요?", "올릴 서류를 선택해 주세요", "맞는지 확인하고 올려 주세요", "서류를 올렸어요"][step]}</h3>}
+          <div hidden={easy && step !== 0}>
           <label className="upload-field">
             진료일
-            <select
+            <AppSelect
+              disabled={uploading}
               value={selectedVisitId}
               onChange={(event) => {
                 setVisitId(event.target.value);
@@ -201,14 +233,17 @@ function UploadZone({
             >
               {visits.map((visit) => (
                 <option key={visit.visitId} value={visit.visitId}>
-                  {formatDate(visit.visitedOn)}
+                  {formatDate(visit.visitedOn)} · {visit.hospitalName || "병원명 미입력"}{visit.department ? ` · ${visit.department}` : ""}
                 </option>
               ))}
-            </select>
+            </AppSelect>
           </label>
+          </div>
+          <div hidden={easy && step !== 1}>
           <label className="upload-field">
             문서 종류 (선택)
-            <select
+            <AppSelect
+              disabled={uploading}
               value={docType}
               onChange={(event) => {
                 setDocType(event.target.value);
@@ -224,18 +259,19 @@ function UploadZone({
                 .map(([type, label]) => (
                   <option key={type} value={type}>{label}</option>
                 ))}
-            </select>
+            </AppSelect>
           </label>
           <div className="upload-field">
             <span>파일</span>
             <label className="upload-file-row">
               <input
                 ref={fileInput}
+                disabled={uploading}
                 type="file"
                 accept="image/jpeg,image/png,application/pdf"
                 onChange={(event) => {
                   const picked = event.target.files?.[0] ?? null;
-                  setFile(picked);
+                  setFile(picked); setStep(easy ? 1 : 0);
                   setIdempotencyKey(picked ? createIdempotencyKey() : "");
                   setMessage("");
                   setError("");
@@ -264,12 +300,25 @@ function UploadZone({
               <span className="upload-file-button">파일 선택</span>
             </label>
           </div>
-          <button type="button" className="btn-primary" disabled={uploading} onClick={handleUpload}>
+          </div>
+          {easy && step === 2 && <div className="easy-upload-review">
+            <dl><div><dt>병원 방문</dt><dd>{formatDate(visits.find(visit => visit.visitId === selectedVisitId)?.visitedOn ?? null)} · {visits.find(visit => visit.visitId === selectedVisitId)?.hospitalName || "병원명 미입력"}</dd></div>
+            <div><dt>올릴 파일</dt><dd>{file?.name || "파일을 선택해 주세요"}</dd></div>
+            <div><dt>문서 종류</dt><dd>{docType ? documentTypeLabel(docType) : "선택 안 함"}</dd></div></dl>
+            <p>이 방문에 서류를 연결하고 AI 설명을 준비해요.</p>
+          </div>}
+          {easy && step < 2 && <button type="button" className="btn-primary" disabled={uploading || (step === 0 ? !selectedVisitId : !file)} onClick={() => {
+            if (step === 1 && file && file.size > MAX_UPLOAD_BYTES) { setError("파일이 20MB를 넘어요. 더 작은 파일을 골라 주세요."); return; }
+            setError(""); setStep(value => value + 1);
+          }}>{step === 0 ? "다음 · 파일 선택" : "다음 · 내용 확인"}</button>}
+          <button type="button" className="btn-primary" hidden={easy && step !== 2} disabled={uploading} onClick={handleUpload}>
             {uploading ? "올리는 중…" : "문서 올리기"}
           </button>
+          {easy && step > 0 && step < 3 && <button className="btn-out" type="button" disabled={uploading} onClick={() => { setError(""); setStep(value => value - 1); }}>이전 단계</button>}
         </>
       ) : null}
-      {message ? <p className="msg">{message}</p> : null}
+      {message ? <p className="msg" role="status">{message}</p> : null}
+      {easy && step === 3 && <button className="btn-primary" type="button" onClick={() => { setMessage(""); setStep(0); }}>다른 서류 올리기</button>}
       {error ? <p className="msg error">{error}</p> : null}
     </div>
   );
@@ -509,18 +558,15 @@ function DocumentsPageContent() {
   const caregiverNeedsPatient = me.role === "CAREGIVER" && !patientId;
 
   return (
-    <PhoneFrame tab="documents" chatLocked={me.role === "CAREGIVER"} userName={me.name}>
-      <div className="page-title">의료문서함</div>
-      <p className="page-sub">등록된 의료문서와 AI 설명을 확인할 수 있어요.</p>
+    <PhoneFrame tab="documents" chatLocked={me.role === "CAREGIVER"} userName={me.name} userRole={me.role} scrollClassName="documents-screen">
+      <header className="workspace-heading"><span>병원 서류를 한곳에</span><h1>문서함</h1><p>서류를 올리고, 원문과 쉬운 설명을 함께 확인해요.</p></header>
 
-      {me.role !== "CAREGIVER" ? <AiResultDocumentsSection /> : null}
+      <div className="document-reading-guide"><span aria-hidden="true">①</span> 서류 올리기 <span aria-hidden="true">→</span><span aria-hidden="true">②</span> 설명 확인하기</div>
 
       {!caregiverNeedsPatient ? (
         <UploadZone
           key={patientId ?? "self"}
-          visits={collectVisits(medicalDocuments)}
-          loading={!currentMedical}
-          loadFailed={currentMedical?.failed ?? false}
+          patientId={patientId ?? undefined}
           onUploaded={() => setReloadKey((value) => value + 1)}
         />
       ) : null}
@@ -537,11 +583,11 @@ function DocumentsPageContent() {
 
       {caregiverNeedsPatient ? (
         <section className="card document-empty">
-          <strong>조회할 환자를 선택해 주세요.</strong>
-          <p>연결된 환자를 선택하면 해당 환자의 의료문서를 확인할 수 있습니다.</p>
-          {loadingRelations ? <p className="page-sub">연결된 환자를 불러오는 중…</p> : null}
+          <strong>서류를 확인할 분을 선택해 주세요.</strong>
+          <p>연결된 분을 선택하면 병원 서류와 설명을 볼 수 있어요.</p>
+          {loadingRelations ? <p className="page-sub">연결된 분을 확인하고 있어요…</p> : null}
           {!loadingRelations && relations.length === 0 ? (
-            <p>활성화된 환자 연결이 없습니다.</p>
+            <p>연결된 분이 없어요. 내 계정에서 연결을 관리해 주세요.</p>
           ) : null}
           {!loadingRelations && relations.length > 0 ? (
             <div className="document-patient-options">
@@ -564,8 +610,8 @@ function DocumentsPageContent() {
 
       {!loadingDocuments && !error && !caregiverNeedsPatient && documents.length === 0 ? (
         <section className="card document-empty">
-          <strong>아직 등록된 의료문서가 없습니다.</strong>
-          <p>문서를 등록하면 AI 설명이 이곳에 표시됩니다.</p>
+          <strong>아직 설명이 준비된 서류가 없어요.</strong>
+          <p>올린 서류의 분석이 끝나면 이곳에서 설명을 볼 수 있어요.</p>
         </section>
       ) : null}
 
@@ -588,6 +634,7 @@ function DocumentsPageContent() {
           </Link>
         ))}
       </div>
+      {me.role !== "CAREGIVER" && <details className="document-summary-library"><summary>따로 만든 건강 요약 문서 보기</summary><AiResultDocumentsSection /></details>}
     </PhoneFrame>
   );
 }

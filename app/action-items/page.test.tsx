@@ -136,3 +136,19 @@ it("더 보기 중 권한이 해제되면 이전 목록도 지운다", async () 
   render(<CandidateList />); await screen.findByText("재진 안내"); fireEvent.click(screen.getByText("후보 더 보기"));
   await screen.findByRole("alert"); expect(screen.queryByText("재진 안내")).toBeNull();
 });
+
+it("재분석으로 취소된 후보는 새 안내 확인을 유도하고 승인을 제공하지 않는다", async () => {
+  mocks.api.mockResolvedValueOnce({ ...candidate, approvalStatus: "CANCELED", cancelReason: "REANALYZED" });
+  render(<CandidateContent actionItemId="one" />);
+  await screen.findByText("문서를 다시 분석해 이전 안내가 취소됐어요. 목록에서 새로 나온 안내를 확인해 주세요.");
+  expect(screen.queryByText("일정 확인하고 승인")).toBeNull();
+  expect(screen.getByText("출처 문서 보기 ›")).toBeTruthy();
+});
+
+it("AI 설명에만 날짜가 있어도 미정 일시를 임의로 채우지 않는다", async () => {
+  mocks.api.mockResolvedValueOnce({ ...candidate, description: "예정일: 2026-12-05", estimatedAt: null });
+  render(<CandidateContent actionItemId="one" />);
+  await screen.findByText("예정일: 2026-12-05");
+  expect(screen.getByText("미정")).toBeTruthy();
+  expect(screen.getByText(/날짜나 시간은 원본 안내와 설명을 확인한 뒤/)).toBeTruthy();
+});

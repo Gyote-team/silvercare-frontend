@@ -148,7 +148,7 @@ export default function AccountPage() {
   }
 
   return (
-    <PhoneFrame tab="home" chatLocked={me.role === "CAREGIVER"} userName={me.name}>
+    <PhoneFrame tab="home" chatLocked={me.role === "CAREGIVER"} userName={me.name} userRole={me.role}>
       <div className="page-title">내 계정</div>
 
       <section className="account-hero">
