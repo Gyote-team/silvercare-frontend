@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import HomePage from "./page";
 import { HomeSchedules, loadHomeSchedules, upcomingHomeSchedules } from "@/components/HomeSchedules";
@@ -15,7 +15,7 @@ vi.mock("@/components/NotificationMenu", () => ({ NotificationMenu: () => <butto
 const relation = (id: string, name: string, status = "ACTIVE") => ({ id, patientId: id, counterpartName: name, status });
 const makeSchedule = (id: string, next: string, status = "SCHEDULED") => ({ scheduleId: id, title: id, nextOccurrenceAt: next, status, scheduleType: "MEDICATION" }) as Schedule;
 beforeEach(() => { mocks.api.mockReset(); mocks.me = { id: "me", name: "김순자", role: "PATIENT" }; });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 it("보호자 없는 개인도 역할 안내와 주요 기능을 보고 개인 ID 없이 일정을 조회한다", async () => {
   mocks.api.mockImplementation((path: string) => Promise.resolve(path === "/api/care-relations" ? [] : { items: [], size: 100, totalCount: 0 }));
   render(<HomePage />);
@@ -75,4 +75,42 @@ it("다른 역할의 오래된 전환 안내는 표시하지 않는다", async (
   mocks.api.mockImplementation((path: string) => Promise.resolve(path === "/api/care-relations" ? [] : { items: [], size: 100, totalCount: 0 }));
   render(<HomePage />); await screen.findByText(/보호자 없이도 건강기록과 일정을/);
   expect(screen.queryByText(/보호자 계정으로 바뀌었어요/)).toBeNull();
+});
+
+it("1분 주기 갱신 중에는 기존 목록을 유지하고 응답 후 새 일정으로 바꾼다", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-11-30T00:00:00Z"));
+  let finish!: (value: unknown) => void;
+  mocks.api.mockResolvedValueOnce({ items: [makeSchedule("기존 복약", "2026-11-30T01:00:00Z")], size: 100, totalCount: 1 })
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  render(<HomeSchedules patientId="a" />);
+  await act(async () => {});
+  expect(screen.getByText("기존 복약")).toBeTruthy();
+  await act(async () => { vi.advanceTimersByTime(60000); });
+  expect(mocks.api).toHaveBeenCalledTimes(2);
+  expect(screen.getByText("기존 복약")).toBeTruthy();
+  expect(screen.queryByText("일정을 확인하고 있어요…")).toBeNull();
+  await act(async () => { finish({ items: [makeSchedule("새 복약", "2026-11-30T02:00:00Z")], size: 100, totalCount: 1 }); });
+  expect(screen.getByText("새 복약")).toBeTruthy();
+  expect(screen.queryByText("기존 복약")).toBeNull();
+});
+
+it("대상 변경 시에는 기존 목록을 지우고 이전 대상의 갱신 응답을 무시한다", async () => {
+  vi.useFakeTimers();
+  let finishOld!: (value: unknown) => void;
+  let finishNew!: (value: unknown) => void;
+  mocks.api.mockResolvedValueOnce({ items: [makeSchedule("이전 대상", "2099-01-01T01:00:00Z")], size: 100, totalCount: 1 })
+    .mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }))
+    .mockImplementationOnce(() => new Promise(resolve => { finishNew = resolve; }));
+  const view = render(<HomeSchedules patientId="a" />);
+  await act(async () => {});
+  expect(screen.getByText("이전 대상")).toBeTruthy();
+  await act(async () => { vi.advanceTimersByTime(60000); });
+  view.rerender(<HomeSchedules patientId="b" />);
+  expect(screen.queryByText("이전 대상")).toBeNull();
+  expect(screen.getByText("일정을 확인하고 있어요…")).toBeTruthy();
+  await act(async () => { finishOld({ items: [makeSchedule("오래된 응답", "2099-01-01T01:00:00Z")], size: 100, totalCount: 1 }); });
+  expect(screen.queryByText("오래된 응답")).toBeNull();
+  await act(async () => { finishNew({ items: [], size: 100, totalCount: 0 }); });
+  expect(screen.getByText("오늘 남은 일정이 없어요")).toBeTruthy();
 });

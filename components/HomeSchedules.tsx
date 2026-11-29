@@ -34,8 +34,11 @@ export function HomeSchedules({ patientId }: { patientId?: string }) {
     return () => window.clearInterval(timer);
   }, []);
   useEffect(() => {
-    const controller = new AbortController();
     setItems(null); setError("");
+  }, [patientId]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setError("");
     loadHomeSchedules(patientId, controller.signal).then(result => { if (!controller.signal.aborted) { setItems(result); setNow(new Date()); } })
       .catch(caught => { if (!controller.signal.aborted) setError(scheduleError(caught)); });
     return () => controller.abort();
