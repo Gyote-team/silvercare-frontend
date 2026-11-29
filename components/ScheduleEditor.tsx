@@ -50,7 +50,7 @@ export function ScheduleEditorContent({ id, patientId }: { id?: string; patientI
 function Body({ id }: { id?: string }) {
   const { me, loading } = useMe(); const params = useSearchParams();
   const patientId = me?.role === "CAREGIVER" ? params.get("patientId") ?? undefined : undefined;
-  return <PhoneFrame tab="home" userName={me?.name} scrollClassName="candidate-screen"><Link className="candidate-back" href={`/schedules${scheduleQuery(patientId)}`}>‹ 일정 목록</Link><header className="candidate-heading"><h1>{id ? "일정 상세·수정" : "새 일정 등록"}</h1><p>복약은 매일·매주 반복할 수 있어요.</p></header>
+  return <PhoneFrame tab="home" userName={me?.name} userRole={me?.role} scrollClassName="candidate-screen"><Link className="candidate-back" href={`/schedules${scheduleQuery(patientId)}`}>‹ 일정 목록</Link><header className="candidate-heading"><h1>{id ? "일정 상세·수정" : "새 일정 등록"}</h1><p>복약은 매일·매주 반복할 수 있어요.</p></header>
     {loading ? <p role="status">불러오는 중…</p> : me ? (!id && me.role === "CAREGIVER" && !patientId ? <p>일정 목록에서 개인을 먼저 선택해 주세요.</p> : <ScheduleEditorContent key={`${me.id}:${me.role}:${id ?? "new"}:${patientId ?? "self"}`} id={id} patientId={patientId} />) : <p role="alert">계정을 확인하지 못했어요. <Link href="/login">다시 로그인</Link></p>}
   </PhoneFrame>;
 }

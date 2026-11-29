@@ -335,7 +335,7 @@ function ChatContent() {
   }
 
   return (
-    <PhoneFrame tab="chat" userName={me.name} scrollClassName={`chat-screen${session ? " chat-screen-active" : ""}`}>
+    <PhoneFrame tab="chat" userName={me.name} userRole={me.role} scrollClassName={`chat-screen${session ? " chat-screen-active" : ""}`}>
       {!session && (me.role !== "CAREGIVER" || !patientId) ? <header className="chat-header chat-welcome">
         <div>
           <span className="eyebrow">SILVERCARE AI</span>

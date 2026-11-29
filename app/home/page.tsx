@@ -1,315 +1,119 @@
 "use client";
+import { AppSelect } from "@/components/AppSelect";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
 import { PhoneFrame } from "@/components/PhoneFrame";
+import { HomeSchedules } from "@/components/HomeSchedules";
 import { rememberAccount } from "@/lib/accountHint";
-import { api, type CareRelation } from "@/lib/api";
+import { api, type CareRelation, type Me } from "@/lib/api";
 import { useMe } from "@/lib/useMe";
+import "./home.css";
+
+function HomeContent({ me }: { me: Me }) {
+  const params = useSearchParams();
+  const [relations, setRelations] = useState<CareRelation[] | null>(null);
+  const [relationError, setRelationError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [selected, setSelected] = useState("");
+  const [switchNotice, setSwitchNotice] = useState("");
+  const caregiver = me.role === "CAREGIVER";
+  const active = relations?.filter(row => row.status === "ACTIVE") ?? [];
+  const targets = [...new Map(active.map(row => [row.patientId, row])).values()];
+  const target = targets.find(row => row.patientId === selected);
+  const patientId = caregiver ? target?.patientId : undefined;
+  const ready = me.role === "PATIENT" || (caregiver && !!target && !relationError);
+  const pending = relations?.filter(row => row.canAccept || row.canReject || row.canCancel) ?? [];
+  const scope = (path: string) => patientId ? `${path}?patientId=${encodeURIComponent(patientId)}` : path;
+
+  useEffect(() => {
+    rememberAccount();
+    try {
+      const switched = sessionStorage.getItem("silvercare:role-switch");
+      sessionStorage.removeItem("silvercare:role-switch");
+      if (switched === me.role && (switched === "PATIENT" || switched === "CAREGIVER")) setSwitchNotice(switched === "PATIENT" ? "개인 계정으로 바뀌었어요. 내 건강을 기록하는 화면이에요." : "보호자 계정으로 바뀌었어요. 연결된 분의 건강을 확인하는 화면이에요.");
+    } catch { /* 저장소를 사용할 수 없어도 현재 역할 표시는 유지한다. */ }
+  }, [me.role]);
+  useEffect(() => {
+    const controller = new AbortController();
+    let running = false;
+    async function load() {
+      if (running) return;
+      running = true;
+      try {
+        const rows = await api<CareRelation[]>("/api/care-relations", { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        setRelations(rows); setRelationError(false);
+        const choices = [...new Map(rows.filter(row => row.status === "ACTIVE").map(row => [row.patientId, row])).values()];
+        setSelected(previous => choices.some(row => row.patientId === previous) ? previous : choices.length === 1 ? choices[0].patientId : "");
+      } catch {
+        if (!controller.signal.aborted) { setRelations(null); setSelected(""); setRelationError(true); }
+      } finally { running = false; }
+    }
+    void load();
+    const timer = window.setInterval(() => { if (!document.hidden) void load(); }, 15000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, [me.id, attempt]);
+
+  return <PhoneFrame tab="home" userName={me.name} userRole={me.role} scrollClassName="home-screen">
+    <header className="home-welcome">
+      <p>안녕하세요, {me.name} 님</p>
+      <h1>{caregiver ? "함께 챙기는 건강" : "오늘도 건강한 하루"}</h1>
+      <span>{caregiver ? "누구의 건강을 살펴볼까요?" : "오늘의 일정과 몸 상태를 차근차근 챙겨요."}</span>
+    </header>
+
+    {switchNotice && <p className="home-notice" role="status">{switchNotice}</p>}
+    {caregiver && <section className="home-target" aria-label="건강을 확인할 개인">
+      <label htmlFor="home-patient">지금 보고 있는 분</label>
+      {relations && targets.length > 0 && <div className="home-person-picker">
+        <span className="home-person-avatar" aria-hidden="true">{target?.counterpartName.slice(0, 1) ?? <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3" /><path d="M5 21v-2a7 7 0 0 1 14 0v2" /></svg>}</span>
+        <AppSelect id="home-patient" value={selected} onChange={event => setSelected(event.target.value)}>
+        <option value="">돌보는 분을 선택해 주세요</option>
+        {targets.map(row => <option key={row.patientId} value={row.patientId}>{row.counterpartName} 님</option>)}
+      </AppSelect>
+      </div>}
+      {!relations && !relationError && <p role="status">연결된 분을 확인하고 있어요…</p>}
+      {relations && !targets.length && <p>연결된 분이 없어요. 먼저 개인에게 연결을 요청해 주세요.</p>}
+      {target && <p><strong>{target.counterpartName} 님</strong>의 일정과 기록을 확인해요.</p>}
+      <Link href="/account">돌보는 분 연결 관리 ›</Link>
+    </section>}
+    {relationError && <div className="home-notice" role="alert"><p>연결 상태를 확인하지 못했어요.</p><button type="button" onClick={() => setAttempt(value => value + 1)}>연결 다시 확인</button></div>}
+    {params.get("ok") === "requested" && <p className="home-notice" role="status">연결 요청을 보냈어요. 상대방이 수락하면 함께 기록을 볼 수 있어요.</p>}
+    {params.get("error") === "code" && <p className="home-notice" role="alert">초대 코드를 확인해 주세요. <Link href="/account">연결 관리로 이동</Link></p>}
+
+    {ready ? <HomeSchedules key={`${me.id}:${patientId ?? "self"}`} patientId={patientId} /> : caregiver && relations && !relationError && <section className="home-panel"><h2>오늘 남은 일정</h2><p>{targets.length ? "위에서 돌보는 분을 선택하면 일정을 볼 수 있어요." : "개인과 연결하면 함께 일정을 관리할 수 있어요."}</p></section>}
+
+    <section className="home-shortcuts" aria-labelledby="home-shortcuts-title">
+      <h2 id="home-shortcuts-title">무엇을 할까요?</h2>
+      <div className="home-action-list">
+        {[
+          ["✎", caregiver ? "건강 상태 적기" : "내 건강 적기", "오늘 몸 상태를 글이나 음성으로 남겨요", scope("/records")],
+          ["▤", "병원 서류 올리기", "서류를 올리고 쉬운 설명을 확인해요", scope("/documents")],
+          ["▦", "병원 방문", "병원 가는 날과 지난 방문을 확인해요", scope("/timeline")],
+          ["◷", "내 일정", "복약·검사·재진 일정을 관리해요", scope("/schedules")]
+        ].map(([icon, title, description, href]) => <Link className="home-action" key={href} href={href}>
+          <span className="home-action-icon" aria-hidden="true">{icon}</span><span><strong>{title === "병원 방문" ? <><span className="standard-copy">병원 방문</span><span className="easy-copy">병원 가는 날</span></> : title}</strong><small>{description}</small></span><span className="home-chevron" aria-hidden="true">›</span>
+        </Link>)}
+      </div>
+    </section>
+
+    <section className="home-panel home-review" aria-labelledby="home-review-title">
+      <h2 id="home-review-title">확인할 안내</h2>
+      <Link className="home-review-link" href={`${scope("/action-items")}${patientId ? "&" : "?"}approvalStatus=PENDING`}><span><strong>문서에서 찾은 건강 안내</strong><small>복약·검사·재진 안내를 확인하고 일정으로 등록해요.</small></span><span aria-hidden="true">›</span></Link>
+      <p className="home-fine-print">확인 전 안내는 아직 확정된 일정이 아니에요.</p>
+      {!!pending.length && <Link className="home-connection-link" href="/account">연결 요청 {pending.length}건 확인하기 ›</Link>}
+      {me.role === "PATIENT" && relations && !active.length && <p className="home-independent">보호자 없이도 건강기록과 일정을 관리할 수 있어요. <Link href="/account">보호자 연결</Link></p>}
+    </section>
+
+    <Link className="home-previsit" href={scope("/previsit")}><span aria-hidden="true">✧</span><span><strong>진료 전 건강 요약</strong><small>기록을 모아 병원 갈 준비를 해요</small></span><span aria-hidden="true">›</span></Link>
+  </PhoneFrame>;
+}
 
 function HomeBody() {
   const { me, loading } = useMe();
-  const params = useSearchParams();
-  const [relations, setRelations] = useState<CareRelation[]>([]);
-  const [inviteCode, setInviteCode] = useState("");
-  const [liveMsg, setLiveMsg] = useState("");
-  const notifiedRequestId = useRef<string | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  const pendingRelations = relations.filter(
-    (item) => item.canAccept || item.canReject || item.canCancel
-  );
-  const connected = relations.filter((row) => row.status === "ACTIVE");
-  const caregiver = me?.role === "CAREGIVER";
-  const patient = me?.role === "PATIENT";
-  const documentsHref = caregiver && connected.length === 1
-    ? `/documents?patientId=${encodeURIComponent(connected[0].patientId)}`
-    : "/documents";
-
-  useEffect(() => {
-    if (me) {
-      rememberAccount();
-    }
-  }, [me]);
-
-  useEffect(() => {
-    if (!me) {
-      return;
-    }
-    let lastKey = "";
-    let primed = false;
-
-    async function tick() {
-      try {
-        const rows = await api<CareRelation[]>("/api/care-relations");
-        const key = JSON.stringify(rows);
-        if (!primed) {
-          primed = true;
-          lastKey = key;
-          setRelations(rows);
-          return;
-        }
-        if (key === lastKey) {
-          return;
-        }
-        const prev = JSON.parse(lastKey) as CareRelation[];
-        lastKey = key;
-        setRelations(rows);
-        const prevById = Object.fromEntries(prev.map((row) => [row.id, row]));
-        // 수락·거절·취소·해제로 REQUESTED가 하나도 남지 않으면 이전 요청 알림도 함께 지운다.
-        const hasRequestedRelation = rows.some((row) => row.status === "REQUESTED");
-        if (!hasRequestedRelation) {
-          notifiedRequestId.current = null;
-          setLiveMsg("");
-        } else if (notifiedRequestId.current) {
-          const notified = rows.find((row) => row.id === notifiedRequestId.current);
-          if (!notified || notified.status !== "REQUESTED") {
-            notifiedRequestId.current = null;
-            setLiveMsg("");
-          }
-        }
-        for (const row of rows) {
-          const before = prevById[row.id];
-          if (!before && row.status === "REQUESTED") {
-            notifiedRequestId.current = row.id;
-            setLiveMsg(`${row.counterpartName} 님에게서 연결 요청이 왔습니다.`);
-            break;
-          }
-        }
-      } catch {
-        // 다음 주기에 다시 받습니다.
-      }
-    }
-
-    tick();
-    const timer = window.setInterval(() => {
-      if (!document.hidden) {
-        tick();
-      }
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [me]);
-
-  async function requestLink(event: FormEvent) {
-    event.preventDefault();
-    try {
-      const rows = await api<CareRelation[]>("/api/care-relations", {
-        method: "POST",
-        body: JSON.stringify({ inviteCode })
-      });
-      setRelations(rows);
-      setInviteCode("");
-      setLiveMsg("연결 요청을 보냈습니다. 개인이 수락해야 연결됩니다.");
-    } catch (error) {
-      const key = error && typeof error === "object" && "error" in error ? String(error.error) : "fail";
-      if (key === "code") setLiveMsg("없는 코드입니다. 개인이 보여 준 코드를 다시 넣어 주세요.");
-      else if (key === "self") setLiveMsg("자기 자신과는 연결할 수 없습니다.");
-      else if (key === "duplicate") setLiveMsg("이미 요청했거나 연결되어 있습니다.");
-      else setLiveMsg("연결 요청을 보내지 못했습니다.");
-    }
-  }
-
-  async function mutate(id: string, action: "accept" | "reject" | "cancel") {
-    const rows = action === "cancel"
-      ? await api<CareRelation[]>(`/api/care-relations/${id}/request`, { method: "DELETE" })
-      : await api<CareRelation[]>(`/api/care-relations/${id}/${action}`, { method: "POST" });
-    setRelations(rows);
-  }
-
-  async function copyInvite() {
-    const code = me?.inviteCode ?? "";
-    if (!code) {
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(code);
-    } catch {
-      setLiveMsg("복사를 하지 못했습니다. 코드를 길게 눌러 복사해 주세요.");
-      return;
-    }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
-  }
-
-  if (loading || !me) {
-    return (
-      <PhoneFrame tab="home">
-        <p className="page-sub">불러오는 중…</p>
-      </PhoneFrame>
-    );
-  }
-
-  const ok = params.get("ok");
-  const err = params.get("error");
-
-  return (
-    <PhoneFrame tab="home" chatLocked={caregiver} userName={me.name}>
-      <div className="home-hero">
-        <div className="home-header">
-          <div className="greeting">
-            안녕하세요
-            <div className="greeting-row">
-              <b>{me.name} 님 · {patient ? "개인 계정" : "보호자 계정"}</b>
-            </div>
-            {connected.map((row) => (
-              <section key={row.id} className="bond-card">
-                <div className="bond-main">
-                  <div className="bond-avatars" aria-hidden="true">
-                    <span className="bond-avatar me">{me.name.slice(0, 1)}</span>
-                    <span className="bond-avatar them">{row.counterpartName.slice(0, 1)}</span>
-                  </div>
-                  <div className="bond-copy">
-                    <strong>{row.counterpartName}</strong>
-                    <span>{patient ? "보호자와 연결됨" : "연동됨"}</span>
-                  </div>
-                </div>
-              </section>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {ok === "requested" ? <p className="msg">연결 요청을 보냈습니다. 개인이 수락해야 연결됩니다.</p> : null}
-      {liveMsg ? <p className="msg">{liveMsg}</p> : null}
-      {err === "code" ? <p className="msg error">없는 코드입니다. 개인이 보여 준 코드를 다시 넣어 주세요.</p> : null}
-
-      {patient && connected.length === 0 ? (
-        <section className="card">
-          <p className="card-label">초대 코드</p>
-          <div className="invite-box">
-            <div className="invite-code">{me.inviteCode}</div>
-            <button
-              className={`invite-copy${copied ? " is-copied" : ""}`}
-              type="button"
-              onClick={copyInvite}
-              aria-label={copied ? "복사됨" : "초대 코드 복사"}
-            >
-              {copied ? (
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M5 12.5 9.5 17 19 7"
-                  />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
-                  <path
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
-                  />
-                </svg>
-              )}
-            </button>
-          </div>
-          <p>{copied ? "코드를 복사했습니다." : "보호자에게 이 코드를 보여 주세요. 이 코드로는 로그인하지 못합니다."}</p>
-        </section>
-      ) : null}
-
-      {caregiver && connected.length === 0 ? (
-        <section className="card">
-          <p className="card-label">가족 연결</p>
-          <p>개인이 보여 준 초대 코드를 넣습니다. 요청만으로는 기록을 볼 수 없습니다.</p>
-          <form className="code-form" onSubmit={requestLink}>
-            <label className="sr" htmlFor="inviteCode">초대 코드</label>
-            <input
-              id="inviteCode"
-              value={inviteCode}
-              onChange={(event) => setInviteCode(event.target.value)}
-              maxLength={8}
-              placeholder="예: ABC-DEF"
-              required
-            />
-            <button className="btn-primary" type="submit">연결 요청</button>
-          </form>
-        </section>
-      ) : null}
-
-      {pendingRelations.length > 0 ? (
-        <section className="card">
-          <p className="card-label">확인할 요청</p>
-          <ul className="relation-list">
-            {pendingRelations.map((item) => (
-              <li key={item.id}>
-                <div>
-                  <strong>{item.counterpartName}</strong>
-                </div>
-                <div className="row-actions">
-                  {item.canAccept ? (
-                    <button className="btn-tiny btn-primary" type="button" onClick={() => mutate(item.id, "accept")}>수락</button>
-                  ) : null}
-                  {item.canReject ? (
-                    <button className="btn-tiny btn-out" type="button" onClick={() => mutate(item.id, "reject")}>거절</button>
-                  ) : null}
-                  {item.canCancel ? (
-                    <button className="btn-tiny btn-out" type="button" onClick={() => mutate(item.id, "cancel")}>취소</button>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      <div className="action-grid">
-        <Link className="action-card a1" href="/records">
-          <div className="icon">📝</div>
-          <h3>{patient ? "내 건강 상태 기록" : "개인 건강 상태 기록"}</h3>
-          <p>텍스트나 음성으로 간단히</p>
-        </Link>
-        <Link className="action-card a2" href="/account">
-          <div className="icon">🤝</div>
-          <h3>{patient ? "보호자 연결 관리" : "돌보는 개인 관리"}</h3>
-          <p>연결 요청과 연결 상태 확인</p>
-        </Link>
-        <Link className="action-card a3" href={documentsHref}>
-          <div className="icon">📄</div>
-          <h3>병원 서류 등록</h3>
-          <p>촬영하면 AI가 정리해요</p>
-        </Link>
-        <Link className="action-card a4" href="/timeline">
-          <div className="icon">🗂️</div>
-          <h3>병원 방문 관리</h3>
-          <p>방문 등록 · 조회 · 수정 · 취소</p>
-        </Link>
-      </div>
-
-      <div className="section-label">
-        <span>진료 전 AI 요약</span>
-        <Link href="/previsit">전체보기 ›</Link>
-      </div>
-      <Link className="summary-preview" href="/previsit">
-        <span className="tag">최근 건강기록으로 진료 준비</span>
-        <p>직접 남긴 건강기록을 모아 AI 요약과 원본 기록을 함께 확인해 보세요.</p>
-        <div className="go">의료진에게 전달할 요약 전체 보기 →</div>
-      </Link>
-
-      <div className="section-label">
-        <span>할 일 후보</span>
-        <Link href="/action-items">전체보기 ›</Link>
-      </div>
-      <Link className="summary-preview" href="/action-items">
-        <span className="tag">문서에서 찾은 복약 · 재진 · 검사 안내</span>
-        <p>확인할 후보와 원본 근거를 살펴보세요. 후보의 예상 일시는 확정된 일정이 아니에요.</p>
-        <div className="go">할 일 후보 확인하기 →</div>
-      </Link>
-      <Link className="btn-secondary" href="/schedules">확정 일정·반복 복약 관리 ›</Link>
-    </PhoneFrame>
-  );
+  if (loading) return <PhoneFrame tab="home"><p role="status">홈을 준비하고 있어요…</p></PhoneFrame>;
+  if (!me) return <PhoneFrame tab="home"><p role="alert">계정을 확인하지 못했어요. <Link href="/login">다시 로그인</Link></p></PhoneFrame>;
+  return <HomeContent key={`${me.id}:${me.role}`} me={me} />;
 }
-
-export default function HomePage() {
-  return (
-    <Suspense>
-      <HomeBody />
-    </Suspense>
-  );
-}
+export default function HomePage() { return <Suspense><HomeBody /></Suspense>; }

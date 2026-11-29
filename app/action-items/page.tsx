@@ -1,4 +1,5 @@
 "use client";
+import { AppSelect } from "@/components/AppSelect";
 
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
@@ -32,7 +33,7 @@ function CandidateScope({ me }: { me: Me }) {
   const allowed = me.role === "PATIENT" || (caregiver && targets?.some(row => row.patientId === patientId));
   return <>
     {caregiver && <section className="candidate-card"><label htmlFor="candidate-patient">확인할 개인</label>
-      {targets && <select id="candidate-patient" value={patientId} onChange={e => router.replace(`/action-items${actionQuery(e.target.value, status)}`)}><option value="">개인을 선택해 주세요</option>{targets.map(row => <option key={row.id} value={row.patientId}>{row.counterpartName}</option>)}</select>}
+      {targets && <AppSelect id="candidate-patient" value={patientId} onChange={e => router.replace(`/action-items${actionQuery(e.target.value, status)}`)}><option value="">개인을 선택해 주세요</option>{targets.map(row => <option key={row.id} value={row.patientId}>{row.counterpartName}</option>)}</AppSelect>}
       {!targets && !error && <p role="status">연결된 개인을 확인하고 있어요…</p>}
       {error && <div role="alert"><p>{error}</p><button className="candidate-button" onClick={() => setAttempt(value => value + 1)}>연결 다시 확인</button></div>}
       {targets?.length === 0 && <p>연결된 개인이 없어요. <Link href="/account">개인 연결 관리</Link></p>}
@@ -44,9 +45,9 @@ function CandidateScope({ me }: { me: Me }) {
 }
 function CandidatePageBody() {
   const { me, loading } = useMe();
-  return <PhoneFrame tab="home" userName={me?.name} scrollClassName="candidate-screen"><Link className="candidate-back" href="/home">‹ 홈으로</Link>
-    <header className="candidate-heading"><span>문서에서 찾은 다음 할 일</span><h1>할 일 후보</h1><p>복약·재진·검사 안내를 원본 근거와 함께 확인해요.<br />후보의 예상 일시는 확정된 일정이 아니에요.</p></header>
-    <Link className="candidate-button" href="/schedules">확정 일정 관리 ›</Link>
+  return <PhoneFrame tab="home" userName={me?.name} userRole={me?.role} scrollClassName="candidate-screen"><Link className="candidate-back" href="/home">‹ 홈으로</Link>
+    <header className="candidate-heading"><span>문서에서 찾은 다음 할 일</span><h1>확인할 안내</h1><p>복약·재진·검사 안내를 원본 근거와 함께 확인해요.<br />후보의 예상 일시는 확정된 일정이 아니에요.</p></header>
+    <Link className="candidate-button" href="/schedules">내 일정 보기 ›</Link>
     {loading ? <p role="status">불러오는 중…</p> : me ? <CandidateScope key={`${me.id}:${me.role}`} me={me} /> : <p role="alert">계정을 확인하지 못했어요. <Link href="/login">다시 로그인</Link></p>}
   </PhoneFrame>;
 }

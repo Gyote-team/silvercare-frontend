@@ -45,7 +45,7 @@ export default function WithdrawPage() {
   }
 
   return (
-    <PhoneFrame tab="home" chatLocked={me.role === "CAREGIVER"} userName={me.name}>
+    <PhoneFrame tab="home" chatLocked={me.role === "CAREGIVER"} userName={me.name} userRole={me.role}>
       <div className="page-title">회원 탈퇴</div>
       <p className="page-sub">{me.name} 님, 탈퇴하기 전에 아래 내용을 확인해 주세요.</p>
 

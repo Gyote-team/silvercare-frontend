@@ -37,7 +37,8 @@ export function RecordActions({ disabled, onEdit, onDelete }: {
     <button ref={trigger} className="record-actions-trigger" type="button"
       aria-label="건강기록 관리" aria-expanded={open && !disabled} aria-controls={menuId}
       disabled={disabled} onClick={() => setOpen(value => !value)}>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <span className="easy-copy">기록 관리</span>
+      <svg className="standard-copy" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
       </svg>
     </button>

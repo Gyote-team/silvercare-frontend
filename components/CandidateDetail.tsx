@@ -30,8 +30,8 @@ export function CandidateContent({ actionItemId, query = "" }: { actionItemId: s
     <section className="candidate-card"><div className="candidate-tags"><span className={`candidate-status ${item.approvalStatus.toLowerCase()}`}>{approvalLabels[item.approvalStatus]}</span><span>{typeLabels[item.type]}</span></div>
       <h1>{item.title}</h1>{item.description && <p className="candidate-description">{item.description}</p>}
       <dl className="candidate-facts"><div><dt>예상 일시</dt><dd>{item.estimatedAt ? actionDate(item.estimatedAt) : "미정"}</dd></div><div><dt>후보 생성일</dt><dd>{actionDate(item.createdAt)}</dd></div>{item.approvedAt && <div><dt>{item.approvalStatus === "REJECTED" ? "거절일" : "승인일"}</dt><dd>{actionDate(item.approvedAt)}</dd></div>}</dl>
-      {item.approvalStatus === "CANCELED" && <p className="candidate-notice">{item.sourceDocumentDeleted || item.cancelReason === "DOCUMENT_DELETED" ? "원본 문서가 삭제되어 취소된 후보예요." : "취소된 후보예요. 연결된 방문과 원본 문서의 상태를 확인해 주세요."}</p>}
-      {item.approvalStatus === "PENDING" && <p className="candidate-notice">아직 확인 전인 후보예요. 예상 일시는 확정된 일정이 아니니 원본 안내를 함께 확인해 주세요.</p>}
+      {item.approvalStatus === "CANCELED" && <p className="candidate-notice">{item.sourceDocumentDeleted || item.cancelReason === "DOCUMENT_DELETED" ? "원본 문서가 삭제되어 취소된 후보예요." : item.cancelReason === "REANALYZED" ? "문서를 다시 분석해 이전 안내가 취소됐어요. 목록에서 새로 나온 안내를 확인해 주세요." : "취소된 후보예요. 연결된 방문과 원본 문서의 상태를 확인해 주세요."}</p>}
+      {item.approvalStatus === "PENDING" && <p className="candidate-notice">아직 확인 전인 후보예요. 예상 일시는 확정된 일정이 아니니 원본 안내를 함께 확인해 주세요.{!item.estimatedAt && " 날짜나 시간은 원본 안내와 설명을 확인한 뒤 승인할 때 직접 입력해 주세요."}</p>}
     </section>
     <CandidateActions key={`${item.actionItemId}:${item.approvalStatus}:${attempt}`} item={item} onReload={() => setAttempt(value => value + 1)} />
     <section className="candidate-card"><h2>원본 근거</h2>{item.sourceDocumentDeleted ? <p>원본 문서가 삭제되어 문서와 근거를 볼 수 없어요.</p> : <>
@@ -48,7 +48,7 @@ function DetailBody({ actionItemId }: { actionItemId: string }) {
   const value = params.get("approvalStatus") ?? "";
   const status = Object.hasOwn(approvalLabels, value) ? value as ApprovalStatus : undefined;
   const query = actionQuery(me?.role === "CAREGIVER" ? params.get("patientId") ?? undefined : undefined, status);
-  return <PhoneFrame tab="home" userName={me?.name} scrollClassName="candidate-screen"><Link className="candidate-back" href={`/action-items${query}`}>‹ 할 일 후보 목록</Link>
+  return <PhoneFrame tab="home" userName={me?.name} userRole={me?.role} scrollClassName="candidate-screen"><Link className="candidate-back" href={`/action-items${query}`}>‹ 확인할 안내 목록</Link>
     {loading ? <p role="status">불러오는 중…</p> : me ? <CandidateContent key={`${me.id}:${me.role}:${actionItemId}`} actionItemId={actionItemId} query={query} /> : <p role="alert">계정을 확인하지 못했어요. <Link href="/login">다시 로그인</Link></p>}
   </PhoneFrame>;
 }

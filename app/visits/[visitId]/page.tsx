@@ -82,7 +82,7 @@ export default function VisitDetailPage() {
     setReload(value => value + 1);
   }
   if (loading || !me) return <PhoneFrame tab="timeline"><p className="page-sub">불러오는 중…</p></PhoneFrame>;
-  return <PhoneFrame tab="timeline" userName={me.name} chatLocked={caregiver} scrollClassName="visits-screen">
+  return <PhoneFrame tab="timeline" userName={me.name} userRole={me.role} chatLocked={caregiver} scrollClassName="visits-screen">
     <Link className="visit-back" href="/timeline" onClick={event => {
       if (dirty && !window.confirm("수정 중인 내용이 있어요. 저장하지 않고 목록으로 돌아갈까요?")) event.preventDefault();
     }}>‹ 방문 목록</Link>

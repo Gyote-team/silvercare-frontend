@@ -1,5 +1,7 @@
+import { TextSizeSync } from "@/components/TextSizeSettings";
 import type { Metadata } from "next";
 import "./globals.css";
+import "./accessibility.css";
 
 export const metadata: Metadata = {
   title: "SilverCare AI",
@@ -13,8 +15,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko">
-      <body>{children}</body>
+    <html lang="ko" suppressHydrationWarning>
+      <head><link rel="preload" href="/fonts/pretendard/PretendardVariable.woff2" as="font" type="font/woff2" crossOrigin="anonymous" /></head>
+      <body><script dangerouslySetInnerHTML={{ __html: '(function(){try{var s=localStorage.getItem("silvercare:text-size");if(["normal","large","extra"].includes(s))document.documentElement.dataset.textSize=s;document.documentElement.dataset.easyMode=String(localStorage.getItem("silvercare:easy-mode")==="true");}catch(e){}})();' }} /><TextSizeSync />{children}</body>
     </html>
   );
 }

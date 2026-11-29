@@ -1,4 +1,5 @@
 "use client";
+import { AppSelect } from "@/components/AppSelect";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -48,14 +49,14 @@ function Scope({ me }: { me: Me }) {
   }, [care, attempt]);
   const allowed = me.role === "PATIENT" || (care && targets?.some(row => row.patientId === target));
   return <>{care && <section className="candidate-card"><label htmlFor="schedule-patient">일정을 확인할 개인</label>
-    {targets && <select id="schedule-patient" value={target} onChange={e => router.replace(`/schedules${scheduleQuery(e.target.value)}`)}><option value="">개인을 선택해 주세요</option>{targets.map(row => <option key={row.id} value={row.patientId}>{row.counterpartName}</option>)}</select>}
+    {targets && <AppSelect id="schedule-patient" value={target} onChange={e => router.replace(`/schedules${scheduleQuery(e.target.value)}`)}><option value="">개인을 선택해 주세요</option>{targets.map(row => <option key={row.id} value={row.patientId}>{row.counterpartName}</option>)}</AppSelect>}
     {!targets && !error && <p role="status">연결 확인 중…</p>}{error && <div role="alert"><p>{error}</p><button className="candidate-button" onClick={() => setAttempt(v => v + 1)}>연결 다시 확인</button></div>}
     {targets?.length === 0 && <p>연결된 개인이 없어요. <Link href="/account">개인 연결 관리</Link></p>}{!!targets?.length && !allowed && <p>현재 연결된 개인을 선택해 주세요.</p>}
   </section>}{allowed && <ScheduleList key={`${me.id}:${me.role}:${target ?? "self"}`} patientId={target || undefined} />}</>;
 }
 function Body() {
   const { me, loading } = useMe();
-  return <PhoneFrame tab="home" userName={me?.name} scrollClassName="candidate-screen"><Link className="candidate-back" href="/home">‹ 홈으로</Link><header className="candidate-heading"><span>확인하고 등록한 나의 계획</span><h1>일정 관리</h1><p>후보에서 승인한 일정과 직접 등록한 일정을 함께 관리해요.<br />복약 반복은 시간대별로 확인할 수 있어요.</p></header><Link className="candidate-button" href="/action-items">할 일 후보 확인 ›</Link>
+  return <PhoneFrame tab="home" userName={me?.name} userRole={me?.role} scrollClassName="candidate-screen"><Link className="candidate-back" href="/home">‹ 홈으로</Link><header className="candidate-heading"><span>확인하고 등록한 나의 계획</span><h1>내 일정</h1><p>후보에서 승인한 일정과 직접 등록한 일정을 함께 관리해요.<br />복약 반복은 시간대별로 확인할 수 있어요.</p></header><Link className="candidate-button" href="/action-items">확인할 안내 보기 ›</Link>
     {loading ? <p role="status">불러오는 중…</p> : me ? <Scope key={`${me.id}:${me.role}`} me={me} /> : <p role="alert">계정을 확인하지 못했어요. <Link href="/login">다시 로그인</Link></p>}
   </PhoneFrame>;
 }
