@@ -41,7 +41,7 @@ export function PhoneFrame({ children, tab, chatLocked, scrollClassName, showTop
       <div className="phone-screen">
         {showTopbar ? (
           <header className="app-topbar">
-            {userName ? <NotificationMenu /> : null}
+            {userName ? <NotificationMenu key={userRole ?? "unknown"} /> : null}
             <BrandLogo compact />
             {userName ? <AccountMenu userName={userName} /> : null}
           </header>
