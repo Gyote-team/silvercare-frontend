@@ -54,3 +54,10 @@
 .home-screen button { min-height: 44px; padding: 10px 14px; border: 1px solid var(--mid-green); border-radius: 10px; font: inherit; background: var(--pale-green); color: var(--deep-green); cursor: pointer; }
 .home-screen a:focus-visible, .home-screen button:focus-visible, .home-screen select:focus-visible { outline: 3px solid var(--mid-green); outline-offset: 3px; }
 @media(max-width: 360px) { .home-screen { padding: 20px 14px 28px; } .home-panel, .home-target { padding: 16px; } .home-action { gap: 10px; padding: 14px 12px; } .home-action small { font-size: 0.75rem; } }
+
+.home-record-previews { list-style: none; padding: 0; margin: 0; }
+.home-record-previews li + li { border-top: 1px solid var(--border, #d9e3ee); margin-top: 1rem; padding-top: 1rem; }
+.home-record-previews p { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.home-invite { margin-top: 1.25rem; }
+.home-invite summary { cursor: pointer; min-height: 44px; padding-block: .5rem; }
+.home-invite strong { letter-spacing: .1em; overflow-wrap: anywhere; }
