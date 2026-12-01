@@ -127,3 +127,19 @@ it("완료된 일정은 읽기 전용으로 표시하고 다시 예정으로 수
   await screen.findByText("아침 복약"); expect(screen.queryByText("일정 수정 저장")).toBeNull();
   expect(screen.queryByLabelText("일정 상태")).toBeNull();
 });
+
+it("꺼진 일정 알림은 제목을 수정해도 꺼진 값으로 전송한다", () => {
+  const save = vi.fn(); render(<ScheduleForm initial={{ ...schedule, notificationEnabled: false }} lockedType="MEDICATION" submitLabel="저장" onSave={save} />);
+  expect((screen.getByRole("switch", { name: "복약 알림 받기" }) as HTMLInputElement).checked).toBe(false);
+  fireEvent.change(screen.getByLabelText("일정 제목"), { target: { value: "변경한 복약" } });
+  fireEvent.click(screen.getByText("저장"));
+  expect(save.mock.calls[0][0][0].notificationEnabled).toBe(false);
+});
+it("후보의 여러 복약 시간에 선택한 알림 설정을 함께 전송한다", () => {
+  const save = vi.fn(); render(<ScheduleForm initial={{ title: "복약", startsAt: schedule.startsAt }} lockedType="MEDICATION" allowMultiple submitLabel="저장" onSave={save} />);
+  fireEvent.click(screen.getByRole("switch", { name: "복약 알림 받기" }));
+  fireEvent.click(screen.getByText("+ 복약 시간 추가"));
+  fireEvent.change(screen.getByLabelText("추가 복약 시간 1"), { target: { value: "19:00" } });
+  fireEvent.click(screen.getByText("저장"));
+  expect(save.mock.calls[0][0].map((row: { notificationEnabled: boolean }) => row.notificationEnabled)).toEqual([false, false]);
+});

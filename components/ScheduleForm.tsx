@@ -31,6 +31,7 @@ export function ScheduleForm({ initial, lockedType, allowMultiple = false, editi
   const [interval, setInterval] = useState(initial?.repeatInterval ?? 1);
   const [until, setUntil] = useState(initial?.repeatUntil ?? "");
   const [status, setStatus] = useState<ScheduleStatus>(initial?.status ?? "SCHEDULED");
+  const [notificationEnabled, setNotificationEnabled] = useState(initial?.notificationEnabled ?? true);
   const [extra, setExtra] = useState<string[]>([]);
   const [error, setError] = useState("");
   function save(event: FormEvent<HTMLFormElement>) {
@@ -47,13 +48,14 @@ export function ScheduleForm({ initial, lockedType, allowMultiple = false, editi
     if (repeat !== "NONE" && (!Number.isInteger(interval) || interval < 1 || interval > 30)) { setError("반복 간격은 1부터 30까지 정수로 입력해 주세요."); setOptionsOpen(true); return; }
     const starts = [begins, ...extra.map(time => time ? new Date(`${start.slice(0, 10)}T${time}+09:00`).getTime() : NaN)];
     if (starts.some(time => !Number.isFinite(time)) || new Set(starts).size !== starts.length) { setError("복약 시간을 빠짐없이, 서로 다르게 선택해 주세요."); setOptionsOpen(true); return; }
-    onSave(starts.map(time => ({ title: title.trim(), scheduleType: type, startsAt: new Date(time).toISOString(), endsAt: finishes === null ? null : new Date(time + finishes - begins).toISOString(), repeatFrequency: repeat, repeatInterval: repeat === "NONE" ? 1 : interval, repeatUntil: repeat === "NONE" ? null : until })), status);
+    onSave(starts.map(time => ({ title: title.trim(), scheduleType: type, notificationEnabled: type === "MEDICATION" && notificationEnabled, startsAt: new Date(time).toISOString(), endsAt: finishes === null ? null : new Date(time + finishes - begins).toISOString(), repeatFrequency: repeat, repeatInterval: repeat === "NONE" ? 1 : interval, repeatUntil: repeat === "NONE" ? null : until })), status);
   }
   return <form className="schedule-form" onSubmit={save} noValidate={easy}><fieldset disabled={busy}>
     <label>일정 제목<input value={title} onChange={e => setTitle(e.target.value)} maxLength={200} required /></label>
     {editing && lockedType && <p className="candidate-meta">{scheduleTypes[lockedType]} 일정 · 승인한 후보의 종류를 유지해요.</p>}
-    {!lockedType && <label>일정 종류<AppSelect value={type} onChange={e => { setType(e.target.value as ScheduleType); setRepeat("NONE"); setExtra([]); }}>{Object.entries(scheduleTypes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</AppSelect></label>}
+    {!lockedType && <label>일정 종류<AppSelect value={type} onChange={e => { setType(e.target.value as ScheduleType); setRepeat("NONE"); setExtra([]); setNotificationEnabled(true); }}>{Object.entries(scheduleTypes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</AppSelect></label>}
     <p className="candidate-meta">모든 일시는 한국 시간 기준이에요.</p>
+    {type === "MEDICATION" && <label className="schedule-notification-control"><input type="checkbox" role="switch" aria-label="복약 알림 받기" checked={notificationEnabled} onChange={event => setNotificationEnabled(event.target.checked)} /><span><strong>복약 알림 {notificationEnabled ? "켜짐" : "꺼짐"}</strong><small>이 시간대의 앱 안 알림과 등록된 브라우저 푸시에 함께 적용돼요. 꺼도 일정은 유지돼요.</small></span></label>}
     <DateTimeFields label="시작" value={start} onChange={setStart} required easy={easy} />
     {easy && <button className="easy-extra-toggle" type="button" aria-expanded={optionsOpen} aria-controls="schedule-extras" onClick={() => setOptionsOpen(value => !value)}>{optionsOpen ? "추가 설정 접기" : type === "MEDICATION" ? "반복·복약 시간 추가 설정" : "종료 시간 추가 설정"}</button>}
     <div id="schedule-extras" hidden={easy && !optionsOpen}>

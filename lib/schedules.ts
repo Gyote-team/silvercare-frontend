@@ -2,6 +2,7 @@ import { api, ApiRequestError } from "./api";
 export type ScheduleType = "MEDICATION" | "REVISIT" | "TEST" | "PERSONAL" | "OTHER";
 export type ScheduleStatus = "SCHEDULED" | "COMPLETED" | "CANCELLED";
 export type ScheduleInput = {
+  notificationEnabled?: boolean;
   title: string; scheduleType: ScheduleType; startsAt: string; endsAt: string | null;
   repeatFrequency: "NONE" | "DAILY" | "WEEKLY"; repeatInterval: number; repeatUntil: string | null;
 };
