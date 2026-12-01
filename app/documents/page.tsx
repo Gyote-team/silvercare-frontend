@@ -634,7 +634,7 @@ function DocumentsPageContent() {
           </Link>
         ))}
       </div>
-      {me.role !== "CAREGIVER" && <details className="document-summary-library"><summary>따로 만든 건강 요약 문서 보기</summary><AiResultDocumentsSection /></details>}
+      <AiResultDocumentsSection />
     </PhoneFrame>
   );
 }

@@ -37,9 +37,9 @@ const guides: Array<{ label: string; question: string; type: AiQuestionType }> =
     type: "LAB_RESULT_COMPARISON"
   },
   {
-    label: "검사 수치가 궁금해요",
-    question: "선택한 문서에 적힌 검사 수치와 기준 범위를 쉬운 말로 설명해 주세요.",
-    type: "DOCUMENT_EASY_EXPLANATION"
+    label: "복용약을 설명해 주세요",
+    question: "선택한 문서에 적힌 복용약의 이름과 복용 방법, 주의사항을 문서 내용만으로 쉽게 설명해 주세요. 문서에 없는 내용은 추측하지 말아 주세요.",
+    type: "MEDICATION_SUMMARY"
   }
 ];
 
@@ -70,6 +70,7 @@ function ChatContent() {
   const router = useRouter();
   const patientId = searchParams.get("patientId") ?? undefined;
   const requestedSessionId = searchParams.get("sessionId");
+  const requestedDocumentId = searchParams.get("documentId");
   const [relations, setRelations] = useState<CareRelation[]>([]);
   const [relationsLoaded, setRelationsLoaded] = useState(false);
   const [checkingRelations, setCheckingRelations] = useState(false);
@@ -81,6 +82,7 @@ function ChatContent() {
   const [documents, setDocuments] = useState<MedicalDocumentListItem[]>([]);
   const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
   const [question, setQuestion] = useState("");
+  const [documentPickerOpen, setDocumentPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [creatingSession, setCreatingSession] = useState(false);
   const [error, setError] = useState("");
@@ -151,9 +153,12 @@ function ChatContent() {
         if (!requestedSession) setMessages([]);
         const availableDocuments = nextDocuments.items.filter((document) => document.documentStatus !== "DELETED");
         setDocuments(availableDocuments);
-        // 기본적으로 분석 가능한 문서를 모두 선택해 질문 입력 즉시 제출할 수 있게 한다.
-        // 사용자는 문서 체크박스에서 답변 범위를 좁힐 수 있다.
-        setSelectedDocumentIds(availableDocuments.map((document) => document.documentId));
+        const restoredSelection = savedDocumentSelection(requestedSession?.sessionId ?? null, availableDocuments);
+        setSelectedDocumentIds(
+          requestedDocumentId && availableDocuments.some((document) => document.documentId === requestedDocumentId)
+            ? [requestedDocumentId]
+            : restoredSelection.length ? restoredSelection : availableDocuments.length === 1 ? [availableDocuments[0].documentId] : []
+        );
       })
       .catch((reason) => {
         if (!active) return;
@@ -163,7 +168,7 @@ function ChatContent() {
         setError(failureMessage(reason));
       });
     return () => { active = false; };
-  }, [me, patientId, requestedSessionId, relationsLoaded, relationsFailed, caregiverAccessDenied]);
+  }, [me, patientId, requestedSessionId, requestedDocumentId, relationsLoaded, relationsFailed, caregiverAccessDenied]);
 
   useEffect(() => {
     if (!session) {
@@ -176,7 +181,13 @@ function ChatContent() {
     }
     let active = true;
     fetchAiChatMessages(session.sessionId)
-      .then((items) => { if (active) setMessages(items); })
+      .then((items) => {
+        if (!active) return;
+        setMessages(items);
+        setSavedResults(Object.fromEntries(items
+          .filter((item) => item.resultDocumentId && item.documentSaveStatus === "SAVED")
+          .map((item) => [item.resultDocumentId!, true])));
+      })
       .catch((reason) => {
         if (!active) return;
         if (reason instanceof ApiRequestError && reason.status === 403 && me?.role === "CAREGIVER") {
@@ -187,15 +198,48 @@ function ChatContent() {
     return () => { active = false; };
   }, [session, me?.role]);
 
+  useEffect(() => {
+    if (!session || selectedDocumentIds.length || documents.length !== 1) return;
+    const restored = savedDocumentSelection(session.sessionId);
+    setSelectedDocumentIds(restored.length ? restored : [documents[0].documentId]);
+  }, [session?.sessionId, documents, selectedDocumentIds.length]);
+
   const sourceSummary = useMemo(() => {
     if (!selectedCount) return "문서를 선택하면 원문 근거를 함께 보여 드려요.";
     return `${selectedCount}개 문서의 분석 완료된 원문 근거만 사용합니다.`;
   }, [selectedCount]);
 
+  function selectionStorageKey(sessionId: string) {
+    return `silvercare:chat-document-selection:${sessionId}`;
+  }
+
+  function savedDocumentSelection(sessionId: string | null, availableDocuments = documents) {
+    if (!sessionId || typeof window === "undefined") return [];
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(selectionStorageKey(sessionId)) ?? "[]");
+      return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string" && availableDocuments.some((document) => document.documentId === id)) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function persistDocumentSelection(ids: string[]) {
+    if (!session || typeof window === "undefined") return;
+    window.sessionStorage.setItem(selectionStorageKey(session.sessionId), JSON.stringify(ids));
+  }
+
   function toggleDocument(documentId: string) {
-    setSelectedDocumentIds((ids) => ids.includes(documentId)
-      ? ids.filter((id) => id !== documentId)
-      : [...ids, documentId]);
+    setSelectedDocumentIds((ids) => {
+      const nextIds = ids.includes(documentId) ? ids.filter((id) => id !== documentId) : [...ids, documentId];
+      persistDocumentSelection(nextIds);
+      return nextIds;
+    });
+  }
+
+  function useOnlyDocument(documentId: string) {
+    setSelectedDocumentIds([documentId]);
+    persistDocumentSelection([documentId]);
+    setDocumentPickerOpen(false);
   }
 
   function chatRoomHref(sessionId: string) {
@@ -216,6 +260,9 @@ function ChatContent() {
   function selectSession(nextSession: AiChatSession | null) {
     selectionVersion.current += 1;
     setSession(nextSession);
+    if (!nextSession) return;
+    const restored = savedDocumentSelection(nextSession.sessionId);
+    setSelectedDocumentIds(restored.length ? restored : documents.length === 1 ? [documents[0].documentId] : []);
   }
 
   async function ensureSession(firstQuestion: string, requestVersion: number) {
@@ -255,7 +302,12 @@ function ChatContent() {
     event?.preventDefault();
     const nextQuestion = preset?.question ?? question.trim();
     const nextType = preset?.type;
-    if (!nextQuestion || !selectedDocumentIds.length || busy || (me?.role === "CAREGIVER" && !patientId)) return;
+    if (!nextQuestion || busy || (me?.role === "CAREGIVER" && !patientId)) return;
+    if (!selectedDocumentIds.length) {
+      setDocumentPickerOpen(true);
+      setError("답변에 사용할 문서를 하나 이상 선택해 주세요.");
+      return;
+    }
     setBusy(true);
     setError("");
     const requestVersion = selectionVersion.current;
@@ -370,23 +422,14 @@ function ChatContent() {
 
       {(me.role !== "CAREGIVER" || patientId) && session ? <div className="chat-sticky-tools">
         <div className="chat-active-room"><button type="button" aria-label="‹ 목록" onClick={() => { selectSession(null); setMessages([]); setQuestion(""); }}>‹</button><div className="chat-room-title"><small>AI 채팅</small><strong>{session.title || "새 채팅"}</strong></div></div>
-        <details className="chat-doc-dock">
-          <summary className="chat-doc-toggle"><span><i className="doc-stack">▤</i><strong>답변에 사용할 문서</strong><small>{selectedCount}/{documents.length}</small></span><span className="doc-toggle-action">문서 선택 <i className="toggle-chevron" /></span></summary>
-          <div className="chat-doc-panel"><div className="chat-doc-panel-head"><strong>원하는 문서만 선택하세요</strong><small>{sourceSummary}</small></div>
-          {hasDocuments ? (
-            <div className="chat-document-picker">
-              {documents.map((document) => <div key={document.documentId} className={`chat-document-option ${selectedDocumentIds.includes(document.documentId) ? "selected" : ""}`}><label><input type="checkbox" checked={selectedDocumentIds.includes(document.documentId)} onChange={() => toggleDocument(document.documentId)} /><span className="doc-check">✓</span><span><strong>{document.documentName}</strong><small>{document.visitedOn ?? "방문일 미상"}</small></span></label><Link href={sourceDocumentHref(document.documentId)}>보기</Link></div>)}
-            </div>
-          ) : <p className="chat-empty">이 대상의 의료문서가 없습니다. 분석이 완료된 문서를 먼저 올려 주세요.</p>}
-          </div>
-        </details>
+        <button type="button" className="chat-doc-toggle" onClick={() => setDocumentPickerOpen(true)}><span><i className="doc-stack">▤</i><strong>답변에 사용할 문서</strong><small>{selectedCount}/{documents.length}</small></span><span className="doc-toggle-action">문서 선택</span></button>
       </div> : null}
 
       {session && !messages.length && !busy ? (
         <section className="chat-guide">
           <div className="chat-section-title"><strong>이렇게 질문해 보세요</strong></div>
           <div className="chat-guide-list">
-            {guides.map((guide) => <button key={guide.label} type="button" onClick={() => submit(undefined, guide)} disabled={!selectedCount || busy}>{guide.label}<i className="chat-chevron" /></button>)}
+            {guides.map((guide) => <button key={guide.label} type="button" onClick={() => submit(undefined, guide)} disabled={busy}>{guide.label}<i className="chat-chevron" /></button>)}
           </div>
         </section>
       ) : session ? (
@@ -420,18 +463,37 @@ function ChatContent() {
               ) : null}
             </article>
           ))}
-          {!busy && messages.some((message) => message.role === "ASSISTANT") ? <div className="chat-followup"><span className="followup-spark">✦</span><strong>이어서 물어보세요</strong><span>추천 질문을 누르거나 직접 질문을 입력해 주세요.</span><div>{guides.map((guide) => <button key={guide.label} type="button" onClick={() => submit(undefined, guide)} disabled={!selectedCount}>{guide.label}<i className="chat-chevron" /></button>)}</div></div> : null}
+          {!busy && messages.some((message) => message.role === "ASSISTANT") ? <div className="chat-followup"><span className="followup-spark">✦</span><strong>이어서 물어보세요</strong><span>추천 질문을 누르거나 직접 질문을 입력해 주세요.</span><div>{guides.map((guide) => <button key={guide.label} type="button" onClick={() => submit(undefined, guide)}>{guide.label}<i className="chat-chevron" /></button>)}</div></div> : null}
           {busy ? <div className="chat-thinking">원문 근거를 확인하며 답변을 만들고 있어요…</div> : null}
         </section>
       ) : null}
 
       {error ? <p className="chat-error" role="alert">오류 위치: {error}</p> : null}
       {(me.role !== "CAREGIVER" || patientId) && session ? <form className="chat-composer" onSubmit={submit}>
+        <button
+          type="button"
+          className="chat-composer-document-button"
+          aria-label="답변에 사용할 문서 선택"
+          aria-expanded={documentPickerOpen}
+          title="답변에 사용할 문서 선택"
+          onClick={() => setDocumentPickerOpen(true)}
+        >
+          <span aria-hidden="true">▤</span>
+        </button>
         <textarea value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="더 자세한 질문을 남겨 주세요…" rows={1} />
         <button type="submit" aria-label="질문 보내기" disabled={!question.trim() || !selectedCount || busy}>
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5" /></svg>
         </button>
       </form> : null}
+      {documentPickerOpen ? <div className="chat-document-modal-backdrop" role="presentation" onMouseDown={() => setDocumentPickerOpen(false)}>
+        <section className="chat-document-modal" role="dialog" aria-modal="true" aria-labelledby="document-picker-title" onMouseDown={(event) => event.stopPropagation()}>
+          <header><div><strong id="document-picker-title">답변에 사용할 문서</strong><small>{sourceSummary}</small></div><button type="button" aria-label="문서 선택 닫기" onClick={() => setDocumentPickerOpen(false)}>×</button></header>
+          {hasDocuments ? <div className="chat-document-picker">
+            {documents.map((document) => <div key={document.documentId} className={`chat-document-option ${selectedDocumentIds.includes(document.documentId) ? "selected" : ""}`}><label><input type="checkbox" checked={selectedDocumentIds.includes(document.documentId)} onChange={() => toggleDocument(document.documentId)} /><span className="doc-check">✓</span><span><strong>{document.documentName}</strong><small>{document.visitedOn ?? "방문일 미상"}</small></span></label><button type="button" className="chat-use-one-document" onClick={() => useOnlyDocument(document.documentId)}>이 문서만</button><Link href={sourceDocumentHref(document.documentId)}>보기</Link></div>)}
+          </div> : <p className="chat-empty">이 대상의 의료문서가 없습니다. 분석이 완료된 문서를 먼저 올려 주세요.</p>}
+          <button type="button" className="chat-document-modal-done" onClick={() => setDocumentPickerOpen(false)}>선택 완료</button>
+        </section>
+      </div> : null}
     </PhoneFrame>
   );
 }

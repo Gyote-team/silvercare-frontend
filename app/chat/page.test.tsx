@@ -46,6 +46,8 @@ describe("채팅방 전환 중 답변 도착", () => {
 
     render(<ChatPage />);
     fireEvent.click((await screen.findByText("새 채팅", { selector: "strong" })).closest("button")!);
+    fireEvent.click(await screen.findByText("답변에 사용할 문서"));
+    fireEvent.click(await screen.findByText("검사 결과"));
     fireEvent.change(screen.getByPlaceholderText("더 자세한 질문을 남겨 주세요…"), { target: { value: "A방 질문" } });
     fireEvent.click(screen.getByRole("button", { name: "질문 보내기" }));
     await waitFor(() => expect(mocks.askAiChat).toHaveBeenCalledWith("room-a", "A방 질문", undefined, ["doc-1"]));
