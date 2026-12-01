@@ -283,9 +283,14 @@ function ChatContent() {
     try {
       const created = await createAiChatSession(patientId, "새 채팅");
       if (selectionVersion.current !== requestVersion) return;
+      const carriedSelection = requestedDocumentId && documents.some(
+        (document) => document.documentId === requestedDocumentId
+      ) ? [requestedDocumentId] : selectedDocumentIds;
       newlyCreatedSession.current = created.sessionId;
       setSessions((items) => [created, ...items]);
-      selectSession(created);
+      window.sessionStorage.setItem(selectionStorageKey(created.sessionId), JSON.stringify(carriedSelection));
+      setSession(created);
+      setSelectedDocumentIds(carriedSelection);
       setMessages([]);
       setQuestion("");
     } catch (reason) {

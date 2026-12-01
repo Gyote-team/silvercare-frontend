@@ -5,9 +5,11 @@ import ChatPage from "./page";
 
 const mocks = vi.hoisted(() => ({
   askAiChat: vi.fn(),
+  createAiChatSession: vi.fn(),
   fetchAiChatMessages: vi.fn(),
   saveAiResultDocument: vi.fn()
 }));
+const navigationState = vi.hoisted(() => ({ searchParams: "" }));
 
 const patient = { id: "patient-1", name: "환자", role: "PATIENT" };
 const rooms = [
@@ -17,7 +19,7 @@ const rooms = [
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams()
+  useSearchParams: () => new URLSearchParams(navigationState.searchParams)
 }));
 vi.mock("next/link", () => ({ default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a> }));
 vi.mock("@/components/PhoneFrame", () => ({ PhoneFrame: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
@@ -26,15 +28,18 @@ vi.mock("@/lib/api", () => ({
   ApiRequestError: class ApiRequestError extends Error {},
   api: vi.fn(),
   askAiChat: mocks.askAiChat,
-  createAiChatSession: vi.fn(),
+  createAiChatSession: mocks.createAiChatSession,
   fetchAiChatMessages: mocks.fetchAiChatMessages,
   fetchAiChatSessions: vi.fn(async () => rooms),
   fetchAiResultDocument: vi.fn(),
   saveAiResultDocument: mocks.saveAiResultDocument,
-  fetchMedicalDocuments: vi.fn(async () => ({ items: [{ documentId: "doc-1", documentName: "검사 결과", documentStatus: "COMPLETED" }] }))
+  fetchMedicalDocuments: vi.fn(async () => ({ items: [
+    { documentId: "doc-1", documentName: "검사 결과", documentStatus: "COMPLETED" },
+    { documentId: "doc-2", documentName: "처방전", documentStatus: "COMPLETED" }
+  ] }))
 }));
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); navigationState.searchParams = ""; });
 
 describe("채팅방 전환 중 답변 도착", () => {
   it("A방 응답이 늦게 와도 선택한 B방의 제목과 메시지를 유지한다", async () => {
@@ -83,5 +88,19 @@ describe("채팅방 전환 중 답변 도착", () => {
     await waitFor(() => expect(mocks.saveAiResultDocument).toHaveBeenCalledWith("result-1"));
     expect((await screen.findByRole("link", { name: "문서 보기" })).getAttribute("href"))
       .toBe("/ai-result-documents/result-1");
+  });
+
+  it("문서 상세에서 시작한 새 채팅에도 선택 문서를 유지한다", async () => {
+    navigationState.searchParams = "documentId=doc-2";
+    mocks.createAiChatSession.mockResolvedValue({
+      sessionId: "room-new", patientId: "patient-1", title: "새 채팅", createdAt: "2026-10-16T11:00:00Z"
+    });
+
+    render(<ChatPage />);
+    fireEvent.click(await screen.findByText("새 채팅", { selector: "button.chat-new-button" }));
+
+    expect(await screen.findByText("1/2")).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: /답변에 사용할 문서/ })[0]);
+    expect((screen.getByRole("checkbox", { name: /처방전/ }) as HTMLInputElement).checked).toBe(true);
   });
 });
