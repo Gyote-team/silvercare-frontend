@@ -7,7 +7,7 @@ import { PhoneFrame } from "@/components/PhoneFrame";
 import { VisitForm } from "@/components/VisitForm";
 import { useMe } from "@/lib/useMe";
 import { api, type CareRelation } from "@/lib/api";
-import { type VisitPage, type VisitInput, type VisitFilter, visitDateLabel, visitError, visitListPath, visitStatusLabel, writeVisit } from "@/lib/visits";
+import { type VisitPage, type VisitInput, type VisitFilter, visitDateLabel, visitError, fetchVisitPage, visitStatusLabel, writeVisit } from "@/lib/visits";
 import "@/app/visits/visits.css";
 
 const emptyPage: VisitPage = { items: [], nextCursor: null, hasNext: false };
@@ -58,7 +58,7 @@ export function VisitManager() {
     if (!canManage) return;
     if (caregiver && me) sessionStorage.setItem(`visits-target:${me.id}`, target);
     setFetching(true);
-    api<VisitPage>(visitListPath(caregiver ? target : undefined, filter), { signal: controller.signal }).then(result => {
+    fetchVisitPage(caregiver ? target : undefined, filter, undefined, controller.signal).then(result => {
       if (token === generation.current) { setPage(result); setLoaded(true); }
     }).catch(reason => { if (token === generation.current && !controller.signal.aborted) setError(visitError(reason)); })
       .finally(() => { if (token === generation.current) setFetching(false); });
@@ -84,7 +84,7 @@ export function VisitManager() {
     if (busy || fetching || !page.nextCursor) return;
     const token = generation.current; setFetching(true);
     try {
-      const result = await api<VisitPage>(visitListPath(caregiver ? target : undefined, filter, page.nextCursor));
+      const result = await fetchVisitPage(caregiver ? target : undefined, filter, page.nextCursor);
       if (token === generation.current) setPage(current => ({ ...result, items: [...current.items, ...result.items] }));
     } catch (reason) { if (token === generation.current) setError(visitError(reason)); }
     finally { if (token === generation.current) setFetching(false); }
