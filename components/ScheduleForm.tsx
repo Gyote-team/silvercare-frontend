@@ -1,6 +1,6 @@
 "use client";
 import { AppSelect } from "@/components/AppSelect";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useEasyMode } from "@/lib/useEasyMode";
 import { localDateTime, scheduleTypes, scheduleStatuses, type ScheduleInput, type ScheduleType, type ScheduleStatus } from "@/lib/schedules";
 
@@ -22,6 +22,7 @@ export function ScheduleForm({ initial, lockedType, allowMultiple = false, editi
   editing?: boolean; busy?: boolean; submitLabel: string; onSave: (inputs: ScheduleInput[], status: ScheduleStatus) => void; onCancel?: () => void;
 }) {
   const easy = useEasyMode();
+  const reminderHelpId = useId();
   const [optionsOpen, setOptionsOpen] = useState(!!(initial?.endsAt || (initial?.repeatFrequency && initial.repeatFrequency !== "NONE")));
   const [title, setTitle] = useState(initial?.title ?? "");
   const [type, setType] = useState<ScheduleType>(lockedType ?? initial?.scheduleType ?? "PERSONAL");
@@ -55,7 +56,7 @@ export function ScheduleForm({ initial, lockedType, allowMultiple = false, editi
     {editing && lockedType && <p className="candidate-meta">{scheduleTypes[lockedType]} 일정 · 승인한 후보의 종류를 유지해요.</p>}
     {!lockedType && <label>일정 종류<AppSelect value={type} onChange={e => { setType(e.target.value as ScheduleType); setRepeat("NONE"); setExtra([]); setNotificationEnabled(true); }}>{Object.entries(scheduleTypes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</AppSelect></label>}
     <p className="candidate-meta">모든 일시는 한국 시간 기준이에요.</p>
-    {type === "MEDICATION" && <label className="schedule-notification-control"><input type="checkbox" role="switch" aria-label="복약 알림 받기" checked={notificationEnabled} onChange={event => setNotificationEnabled(event.target.checked)} /><span><strong>복약 알림 {notificationEnabled ? "켜짐" : "꺼짐"}</strong><small>이 시간대의 앱 안 알림과 등록된 브라우저 푸시에 함께 적용돼요. 꺼도 일정은 유지돼요.</small></span></label>}
+    {type === "MEDICATION" && <label className="schedule-notification-control"><span><strong>복약 알림 {notificationEnabled ? "켜짐" : "꺼짐"}</strong><small id={reminderHelpId}>이 시간대의 앱 안 알림과 브라우저 푸시에 함께 적용돼요. 꺼도 일정은 유지돼요.</small></span><input type="checkbox" role="switch" aria-label="복약 알림 받기" aria-describedby={reminderHelpId} checked={notificationEnabled} onChange={event => setNotificationEnabled(event.target.checked)} /><span className="schedule-notification-track" aria-hidden="true"><span /></span></label>}
     <DateTimeFields label="시작" value={start} onChange={setStart} required easy={easy} />
     {easy && <button className="easy-extra-toggle" type="button" aria-expanded={optionsOpen} aria-controls="schedule-extras" onClick={() => setOptionsOpen(value => !value)}>{optionsOpen ? "추가 설정 접기" : type === "MEDICATION" ? "반복·복약 시간 추가 설정" : "종료 시간 추가 설정"}</button>}
     <div id="schedule-extras" hidden={easy && !optionsOpen}>
