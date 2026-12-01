@@ -7,13 +7,16 @@ export type ScheduleInput = {
 };
 export type Schedule = ScheduleInput & { scheduleId: string; patientId: string; actionItemId: string | null;
   status: ScheduleStatus; version: number; nextOccurrenceAt: string | null };
-export type SchedulePage = { items: Schedule[]; page: number; size: number; totalCount: number };
+export type ScheduleRange = { from?: string; to?: string };
+export type SchedulePage = { items: Schedule[]; page: number; size: number; totalCount: number; nextCursor?: string | null };
 export const scheduleTypes: Record<ScheduleType, string> = { MEDICATION: "복약", REVISIT: "재진", TEST: "검사", PERSONAL: "개인 일정", OTHER: "기타" };
 export const scheduleStatuses: Record<ScheduleStatus, string> = { SCHEDULED: "예정", COMPLETED: "완료", CANCELLED: "취소" };
-export function scheduleQuery(patientId?: string) { return patientId ? `?patientId=${encodeURIComponent(patientId)}` : ""; }
-export function fetchSchedules(patientId: string | undefined, page: number, signal?: AbortSignal) {
+export function scheduleQuery(patientId?: string, range: ScheduleRange = {}) { const q = new URLSearchParams(); if (patientId) q.set("patientId", patientId); if (range.from) q.set("from", range.from); if (range.to) q.set("to", range.to); return q.size ? `?${q}` : ""; }
+export function fetchSchedules(patientId: string | undefined, page: number, signal?: AbortSignal, range: ScheduleRange = {}) {
   const query = new URLSearchParams({ page: String(page), size: "20" });
   if (patientId) query.set("patientId", patientId);
+  if (range.from) query.set("from", range.from);
+  if (range.to) query.set("to", range.to);
   return api<SchedulePage>(`/api/schedules?${query}`, { signal });
 }
 export function scheduleError(error: unknown) {

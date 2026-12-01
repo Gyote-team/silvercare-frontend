@@ -49,3 +49,10 @@
 .schedule-extra button { border:0; background:transparent; color:#9a4e58; font:inherit; cursor:pointer; }
 .schedule-toolbar { display:flex; gap:12px; margin:18px 0; flex-wrap:wrap; }
 .schedule-toolbar a { flex:1; }
+
+.schedule-period-filter h2 { margin:0 0 10px; font-size:1.125rem; }
+.schedule-period-dates, .schedule-period-buttons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.schedule-period-dates label { min-width:0; display:grid; gap:8px; }
+.schedule-period-dates input { min-width:0; width:100%; min-height:48px; padding:12px 8px; border:1px solid var(--line); border-radius:12px; color:var(--ink); background:white; font:inherit; }
+@media(max-width:380px) { .schedule-period-dates, .schedule-period-buttons { grid-template-columns:minmax(0,1fr); } }
+html[data-text-size="extra"] .schedule-period-dates, html[data-text-size="extra"] .schedule-period-buttons { grid-template-columns:minmax(0,1fr); }

@@ -127,3 +127,24 @@ it("완료된 일정은 읽기 전용으로 표시하고 다시 예정으로 수
   await screen.findByText("아침 복약"); expect(screen.queryByText("일정 수정 저장")).toBeNull();
   expect(screen.queryByLabelText("일정 상태")).toBeNull();
 });
+
+it("기간 검색은 대상과 한국 날짜를 API·상세 이동 경로에 유지한다", async () => {
+  mocks.api.mockResolvedValueOnce({ items: [schedule], page: 0, size: 20, totalCount: 1 });
+  render(<ScheduleList patientId="person" range={{ from: "2026-12-01", to: "2026-12-07" }} />);
+  await screen.findByText("아침 복약");
+  expect(mocks.api.mock.calls[0][0]).toBe("/api/schedules?page=0&size=20&patientId=person&from=2026-12-01&to=2026-12-07");
+  expect(screen.getByText("아침 복약").closest("a")?.getAttribute("href")).toContain("from=2026-12-01&to=2026-12-07");
+  fireEvent.click(screen.getByText("기간 지우기"));
+  expect(mocks.replace).toHaveBeenCalledWith("/schedules?patientId=person");
+});
+it("역전된 검색 기간은 막고 날짜만 변경해도 바로 요청하지 않는다", async () => {
+  mocks.api.mockResolvedValueOnce({ items: [], page: 0, size: 20, totalCount: 0 });
+  render(<ScheduleList />);
+  await screen.findByText("등록된 일정이 없어요");
+  fireEvent.change(screen.getByLabelText("조회 시작일"), { target: { value: "2026-12-07" } });
+  fireEvent.change(screen.getByLabelText("조회 종료일"), { target: { value: "2026-12-01" } });
+  expect(mocks.api).toHaveBeenCalledTimes(1);
+  fireEvent.submit(screen.getByRole("form", { name: "일정 기간 검색" }));
+  expect(screen.getByRole("alert").textContent).toContain("종료 날짜");
+  expect(mocks.replace).not.toHaveBeenCalled();
+});

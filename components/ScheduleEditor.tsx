@@ -9,7 +9,7 @@ import { api, ApiRequestError } from "@/lib/api";
 import { displayScheduleTime, scheduleError, scheduleQuery, scheduleStatuses, scheduleTypes, type Schedule, type ScheduleInput, type ScheduleStatus } from "@/lib/schedules";
 import "@/app/action-items/action-items.css";
 
-export function ScheduleEditorContent({ id, patientId }: { id?: string; patientId?: string }) {
+export function ScheduleEditorContent({ id, patientId, range = {} }: { id?: string; patientId?: string; range?: { from?: string; to?: string } }) {
   const router = useRouter();
   const [row, setRow] = useState<Schedule | null>(null); const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [blocked, setBlocked] = useState(false); const [confirm, setConfirm] = useState(false);
@@ -20,13 +20,13 @@ export function ScheduleEditorContent({ id, patientId }: { id?: string; patientI
     api<Schedule>(`/api/schedules/${encodeURIComponent(id)}`, { signal: controller.signal }).then(value => { if (!controller.signal.aborted) setRow(value); }).catch(caught => { if (!controller.signal.aborted) { setError(scheduleError(caught)); setBlocked(true); } });
     return () => controller.abort();
   }, [id, attempt]);
-  const listHref = `/schedules${scheduleQuery(patientId)}`;
+  const listHref = `/schedules${scheduleQuery(patientId, range)}`;
   async function save(inputs: ScheduleInput[], status: ScheduleStatus) {
     if (busy || blocked) return; setBusy(true); setError("");
     try {
       const value = await api<Schedule>(id ? `/api/schedules/${encodeURIComponent(id)}` : "/api/schedules", { method: id ? "PUT" : "POST", body: JSON.stringify({ ...inputs[0], patientId, status, ...(row ? { version: row.version } : {}) }) });
       if (!alive.current) return;
-      if (id) { setRow(value); setAttempt(value => value + 1); } else router.replace(`/schedules/${encodeURIComponent(value.scheduleId)}${scheduleQuery(patientId)}`);
+      if (id) { setRow(value); setAttempt(value => value + 1); } else router.replace(`/schedules/${encodeURIComponent(value.scheduleId)}${scheduleQuery(patientId, range)}`);
     } catch (caught) { if (alive.current) { setError(scheduleError(caught)); if (!(caught instanceof ApiRequestError) || caught.status !== 400) setBlocked(true); } }
     finally { if (alive.current) setBusy(false); }
   }
@@ -49,9 +49,10 @@ export function ScheduleEditorContent({ id, patientId }: { id?: string; patientI
 }
 function Body({ id }: { id?: string }) {
   const { me, loading } = useMe(); const params = useSearchParams();
+  const range = { from: params.get("from") ?? "", to: params.get("to") ?? "" };
   const patientId = me?.role === "CAREGIVER" ? params.get("patientId") ?? undefined : undefined;
-  return <PhoneFrame tab="home" userName={me?.name} userRole={me?.role} scrollClassName="candidate-screen"><Link className="candidate-back" href={`/schedules${scheduleQuery(patientId)}`}>‹ 일정 목록</Link><header className="candidate-heading"><h1>{id ? "일정 상세·수정" : "새 일정 등록"}</h1><p>복약은 매일·매주 반복할 수 있어요.</p></header>
-    {loading ? <p role="status">불러오는 중…</p> : me ? (!id && me.role === "CAREGIVER" && !patientId ? <p>일정 목록에서 개인을 먼저 선택해 주세요.</p> : <ScheduleEditorContent key={`${me.id}:${me.role}:${id ?? "new"}:${patientId ?? "self"}`} id={id} patientId={patientId} />) : <p role="alert">계정을 확인하지 못했어요. <Link href="/login">다시 로그인</Link></p>}
+  return <PhoneFrame tab="home" userName={me?.name} userRole={me?.role} scrollClassName="candidate-screen"><Link className="candidate-back" href={`/schedules${scheduleQuery(patientId, range)}`}>‹ 일정 목록</Link><header className="candidate-heading"><h1>{id ? "일정 상세·수정" : "새 일정 등록"}</h1><p>복약은 매일·매주 반복할 수 있어요.</p></header>
+    {loading ? <p role="status">불러오는 중…</p> : me ? (!id && me.role === "CAREGIVER" && !patientId ? <p>일정 목록에서 개인을 먼저 선택해 주세요.</p> : <ScheduleEditorContent key={`${me.id}:${me.role}:${id ?? "new"}:${patientId ?? "self"}`} id={id} patientId={patientId} range={range} />) : <p role="alert">계정을 확인하지 못했어요. <Link href="/login">다시 로그인</Link></p>}
   </PhoneFrame>;
 }
 export function ScheduleEditor(props: { id?: string }) { return <Suspense><Body {...props} /></Suspense>; }

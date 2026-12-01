@@ -9,7 +9,11 @@ import { api, type CareRelation, type Me } from "@/lib/api";
 import { displayScheduleTime, fetchSchedules, scheduleError, scheduleQuery, scheduleStatuses, scheduleTypes, type SchedulePage } from "@/lib/schedules";
 import "@/app/action-items/action-items.css";
 
-export function ScheduleList({ patientId }: { patientId?: string }) {
+export function ScheduleList({ patientId, range = {} }: { patientId?: string; range?: { from?: string; to?: string } }) {
+  const router = useRouter();
+  const [from, setFrom] = useState(range.from ?? "");
+  const [to, setTo] = useState(range.to ?? "");
+  const [rangeError, setRangeError] = useState("");
   const [result, setResult] = useState<SchedulePage | null>(null);
   const [page, setPage] = useState(0);
   const [error, setError] = useState("");
@@ -17,28 +21,37 @@ export function ScheduleList({ patientId }: { patientId?: string }) {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController(); setBusy(true); setError(""); setResult(null);
-    fetchSchedules(patientId, page, controller.signal).then(value => { if (!controller.signal.aborted) setResult(value); })
+    fetchSchedules(patientId, page, controller.signal, range).then(value => { if (!controller.signal.aborted) setResult(value); })
       .catch(caught => { if (!controller.signal.aborted) setError(scheduleError(caught)); })
       .finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => controller.abort();
-  }, [patientId, page, attempt]);
+  }, [patientId, page, attempt, range.from, range.to]);
   return <>
-    <Link className="candidate-button schedule-primary" href={`/schedules/new${scheduleQuery(patientId)}`}>+ 새 일정 등록</Link>
+    <form className="schedule-period-filter candidate-card" aria-label="일정 기간 검색" onSubmit={event => { event.preventDefault(); if (from && to && from > to) { setRangeError("종료 날짜는 시작 날짜와 같거나 이후여야 해요."); return; } setRangeError(""); router.replace(`/schedules${scheduleQuery(patientId, { from, to })}`); }}>
+      <h2>언제 일정을 볼까요?</h2>
+      <p className="candidate-meta">선택한 날짜를 포함해 찾아요. 기간 안에 반복되는 복약 일정도 보여요.</p>
+      <div className="schedule-period-dates"><label>조회 시작일<input type="date" value={from} min="2000-01-01" max="2100-12-31" onChange={e => setFrom(e.target.value)} /></label><label>조회 종료일<input type="date" value={to} min={from || "2000-01-01"} max="2100-12-31" onChange={e => setTo(e.target.value)} /></label></div>
+      <div className="schedule-period-buttons"><button className="candidate-button schedule-primary" type="submit">기간으로 찾기</button><button className="candidate-button" type="button" disabled={!from && !to && !range.from && !range.to} onClick={() => { setFrom(""); setTo(""); setRangeError(""); router.replace(`/schedules${scheduleQuery(patientId)}`); }}>기간 지우기</button></div>
+      {rangeError && <p role="alert">{rangeError}</p>}
+      {(range.from || range.to) && <p className="candidate-notice">{range.from || "처음"}부터 {range.to || "마지막"}까지 · 일정 시작일 순서</p>}
+    </form>
+    <Link className="candidate-button schedule-primary" href={`/schedules/new${scheduleQuery(patientId, range)}`}>+ 새 일정 등록</Link>
     {busy && <p role="status">일정을 불러오는 중…</p>}
     {error && <div className="candidate-card" role="alert"><p>{error}</p><button className="candidate-button" onClick={() => setAttempt(value => value + 1)}>다시 불러오기</button></div>}
-    {result && !result.items.length && <div className="candidate-card"><h2>등록된 일정이 없어요</h2><p>할 일 후보를 승인하거나 직접 일정을 등록해 보세요.</p></div>}
-    <ul className="candidate-list">{result?.items.map(item => <li key={item.scheduleId}><Link className={`candidate-card candidate-link${item.status === "CANCELLED" ? " is-canceled" : ""}`} href={`/schedules/${encodeURIComponent(item.scheduleId)}${scheduleQuery(patientId)}`}>
+    {result && !result.items.length && <div className="candidate-card"><h2>{range.from || range.to ? "선택한 기간의 일정이 없어요" : "등록된 일정이 없어요"}</h2><p>할 일 후보를 승인하거나 직접 일정을 등록해 보세요.</p></div>}
+    <ul className="candidate-list">{result?.items.map(item => <li key={item.scheduleId}><Link className={`candidate-card candidate-link${item.status === "CANCELLED" ? " is-canceled" : ""}`} href={`/schedules/${encodeURIComponent(item.scheduleId)}${scheduleQuery(patientId, range)}`}>
       <div className="candidate-tags"><span className={`candidate-status ${item.status === "COMPLETED" ? "approved" : item.status === "CANCELLED" ? "canceled" : "pending"}`}>{scheduleStatuses[item.status]}</span><span>{scheduleTypes[item.scheduleType]}</span></div>
       <h2>{item.title}<span aria-hidden="true">›</span></h2><p>{displayScheduleTime(item.startsAt)}</p>
       {item.repeatFrequency !== "NONE" && <p className="candidate-meta">{item.repeatInterval}{item.repeatFrequency === "DAILY" ? "일" : "주"} 간격 · {item.repeatUntil}까지<br />{item.nextOccurrenceAt ? `다음 일정 · ${displayScheduleTime(item.nextOccurrenceAt)}` : "예정된 반복 일정 없음"}</p>}
       <p className="candidate-source-name">{item.actionItemId ? "후보를 승인해 등록한 일정" : "직접 등록한 일정"}</p>
     </Link></li>)}</ul>
-    {result && <div className="schedule-toolbar"><button className="candidate-button" disabled={page === 0 || busy} onClick={() => setPage(value => value - 1)}>이전</button><span>{page + 1}페이지 · 전체 {result.totalCount}건</span><button className="candidate-button" disabled={(page + 1) * result.size >= result.totalCount || busy} onClick={() => setPage(value => value + 1)}>다음</button></div>}
+    {result && (page > 0 || result.totalCount > result.size) && <div className="schedule-toolbar"><button className="candidate-button" disabled={page === 0 || busy} onClick={() => setPage(value => value - 1)}>이전</button><span>{page + 1}페이지 · 전체 {result.totalCount}건</span><button className="candidate-button" disabled={(page + 1) * result.size >= result.totalCount || busy} onClick={() => setPage(value => value + 1)}>다음</button></div>}
   </>;
 }
 function Scope({ me }: { me: Me }) {
   const params = useSearchParams(); const router = useRouter();
   const [targets, setTargets] = useState<CareRelation[] | null>(null); const [error, setError] = useState(""); const [attempt, setAttempt] = useState(0);
+  const range = { from: params.get("from") ?? "", to: params.get("to") ?? "" };
   const care = me.role === "CAREGIVER";
   const target = care ? params.get("patientId") ?? (targets?.length === 1 ? targets[0].patientId : "") : undefined;
   useEffect(() => {
@@ -49,10 +62,10 @@ function Scope({ me }: { me: Me }) {
   }, [care, attempt]);
   const allowed = me.role === "PATIENT" || (care && targets?.some(row => row.patientId === target));
   return <>{care && <section className="candidate-card"><label htmlFor="schedule-patient">일정을 확인할 개인</label>
-    {targets && <AppSelect id="schedule-patient" value={target} onChange={e => router.replace(`/schedules${scheduleQuery(e.target.value)}`)}><option value="">개인을 선택해 주세요</option>{targets.map(row => <option key={row.id} value={row.patientId}>{row.counterpartName}</option>)}</AppSelect>}
+    {targets && <AppSelect id="schedule-patient" value={target} onChange={e => router.replace(`/schedules${scheduleQuery(e.target.value, range)}`)}><option value="">개인을 선택해 주세요</option>{targets.map(row => <option key={row.id} value={row.patientId}>{row.counterpartName}</option>)}</AppSelect>}
     {!targets && !error && <p role="status">연결 확인 중…</p>}{error && <div role="alert"><p>{error}</p><button className="candidate-button" onClick={() => setAttempt(v => v + 1)}>연결 다시 확인</button></div>}
     {targets?.length === 0 && <p>연결된 개인이 없어요. <Link href="/account">개인 연결 관리</Link></p>}{!!targets?.length && !allowed && <p>현재 연결된 개인을 선택해 주세요.</p>}
-  </section>}{allowed && <ScheduleList key={`${me.id}:${me.role}:${target ?? "self"}`} patientId={target || undefined} />}</>;
+  </section>}{allowed && <ScheduleList key={`${me.id}:${me.role}:${target ?? "self"}:${range.from}:${range.to}`} patientId={target || undefined} range={range} />}</>;
 }
 function Body() {
   const { me, loading } = useMe();
