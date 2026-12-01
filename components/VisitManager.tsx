@@ -1,5 +1,6 @@
 "use client";
 import { AppSelect } from "@/components/AppSelect";
+import { EmptyState } from "@/components/EmptyState";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { PhoneFrame } from "@/components/PhoneFrame";
@@ -92,12 +93,12 @@ export function VisitManager() {
   return <PhoneFrame tab="timeline" userName={me.name} userRole={me.role} chatLocked={caregiver} scrollClassName="visits-screen">
     <header className="visits-heading"><span>차곡차곡 쌓이는 진료 이력</span><h1><span className="standard-copy">병원 방문</span><span className="easy-copy">병원 가는 날</span></h1><p>진료 예정부터 지난 방문까지, 한곳에서 관리해요.</p></header>
     {caregiver ? <section className="visit-target card"><label htmlFor="visit-patient">관리할 개인</label>
-      <AppSelect id="visit-patient" value={target} disabled={busy || !ready} onChange={event => changeTarget(event.target.value)}>
+      <AppSelect id="visit-patient" value={target} disabled={busy || !ready || !targets.length} onChange={event => changeTarget(event.target.value)}>
         {!targets.length && <option value="">연결된 개인이 없습니다</option>}
         {targets.map(row => <option key={row.patientId} value={row.patientId}>{row.counterpartName}</option>)}
       </AppSelect>
       {targetError && <><p role="alert">{targetError}</p><button className="btn-out" onClick={() => setTargetReload(value => value + 1)}>연결 목록 다시 불러오기</button></>}
-      {ready && !targets.length && <p>개인과 연결한 뒤 방문을 관리할 수 있어요. 본인 방문은 개인 계정으로 전환해 주세요.</p>}
+
     </section> : <p className="visit-owner">{me.name} 님의 방문 · 보호자 없이도 관리할 수 있어요.</p>}
     {canManage && <><p className="visit-context">{targetName} 님의 방문을 관리하고 있어요.</p>
       <button className="btn-primary visit-add-button" type="button" aria-expanded={adding} aria-controls="new-visit-panel" disabled={busy} onClick={() => {
@@ -109,12 +110,13 @@ export function VisitManager() {
         setAdding(false); setDirty(false); setFormKey(value => value + 1);
       }} /></div>}</>}
     {message && <p className="visit-success" role="status">{message}</p>}
-    <div className="visit-list-heading"><h2>방문 목록</h2><label>방문 상태 <AppSelect aria-label="방문 상태 필터" value={filter} disabled={busy} onChange={event => setFilter(event.target.value as VisitFilter)}>
+    {caregiver && ready && !targets.length && <EmptyState kind="connection" title="돌보는 분과 먼저 연결해 주세요" description="연결을 수락하면 그분의 병원 방문과 기록을 함께 관리할 수 있어요. 본인 방문은 개인 계정에서 관리해요."><Link className="btn-primary" href="/account">개인 연결 관리</Link></EmptyState>}
+    {canManage && <div className="visit-list-heading"><h2>방문 목록</h2><label>방문 상태 <AppSelect aria-label="방문 상태 필터" value={filter} disabled={busy} onChange={event => setFilter(event.target.value as VisitFilter)}>
       <option value="ACTIVE">예정·완료</option><option value="ALL">전체</option><option value="SCHEDULED">방문 예정</option><option value="DONE">방문 완료</option><option value="CANCELED">취소된 방문</option>
-    </AppSelect></label></div>
+    </AppSelect></label></div>}
     {error && <div className="visit-error" role="alert"><p>{error}</p><button className="btn-out" disabled={busy || fetching} onClick={() => setReload(value => value + 1)}>목록 다시 불러오기</button></div>}
     {fetching && !page.items.length && <p role="status">방문을 불러오는 중…</p>}
-    {canManage && loaded && !page.items.length && <section className="visit-empty"><strong>선택한 상태의 방문이 없어요</strong><p>다른 상태를 선택하거나 방문 추가 버튼을 눌러 보세요.</p></section>}
+    {canManage && loaded && !page.items.length && <EmptyState kind="visit" title={filter === "ALL" ? "아직 등록한 방문이 없어요" : "선택한 상태의 방문이 없어요"} description="병원에 갈 날짜를 남겨 보세요. 방문마다 건강기록과 병원 서류를 함께 모아 볼 수 있어요.">{!adding && <button className="btn-primary" disabled={busy} onClick={() => { setAdding(true); setFormKey(value => value + 1); requestAnimationFrame(() => document.getElementById("new-visit-panel")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}>방문 등록하기</button>}{filter !== "ALL" && <button className="btn-out" disabled={busy} onClick={() => setFilter("ALL")}>전체 방문 보기</button>}</EmptyState>}
     <div className="visit-list">{page.items.map(visit => <Link key={visit.visitId} href={`/visits/${visit.visitId}`} className={`visit-list-card ${visit.visitStatus.toLowerCase()}`}>
       <div><span className={`visit-status ${visit.visitStatus.toLowerCase()}`}>{visitStatusLabel[visit.visitStatus]}</span><span className="visit-arrow" aria-hidden="true">›</span></div>
       <h3>{visit.hospitalName || "병원명 미입력"}{visit.department && <span> · {visit.department}</span>}</h3>

@@ -1,5 +1,6 @@
 import { TextSizeSync } from "@/components/TextSizeSettings";
 import type { Metadata } from "next";
+import "./theme.css";
 import "./globals.css";
 import "./accessibility.css";
 

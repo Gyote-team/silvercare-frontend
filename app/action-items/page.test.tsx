@@ -68,7 +68,8 @@ it("상태를 바꾸면 이전 커서를 버리고 새 목록을 처음부터 �
   await screen.findByText("다음 후보");
   mocks.query = "approvalStatus=CANCELED&patientId=another-patient";
   view.rerender(<CandidatePage />);
-  await screen.findByText("아직 해당하는 후보가 없어요");
+  await screen.findByText("선택한 상태의 안내가 없어요");
+  expect(screen.getByRole("link", { name: "전체 안내 보기" }).getAttribute("href")).toBe("/action-items");
   expect(mocks.api.mock.calls[2][0]).toBe("/api/action-items?approvalStatus=CANCELED");
   expect(screen.queryByText("재진 안내")).toBeNull();
 });
@@ -77,7 +78,7 @@ it.each([[401, "로그인이 만료"], [400, "조회 조건"]])("%s 오류를 �
   mocks.api.mockRejectedValueOnce(new ApiRequestError(status, "error"));
   render(<CandidateList />);
   expect((await screen.findByRole("alert")).textContent).toContain(message);
-  expect(screen.queryByText("아직 해당하는 후보가 없어요")).toBeNull();
+  expect(screen.queryByText("아직 확인할 안내가 없어요")).toBeNull();
 });
 
 it("403이면 후보 내용을 표시하지 않고 연결 권한 안내를 보여준다", async () => {
@@ -108,7 +109,8 @@ it("상세에서 출처와 페이지 근거를 표시하고 후보로 돌아올 
 it("빈 결과와 404를 구분해서 안내한다", async () => {
   mocks.api.mockResolvedValueOnce({ items: [], nextCursor: null });
   const view = render(<CandidateList />);
-  await screen.findByText("아직 해당하는 후보가 없어요");
+  await screen.findByText("아직 확인할 안내가 없어요");
+  expect(screen.getByRole("link", { name: "병원 서류 보러 가기" }).getAttribute("href")).toBe("/documents");
   mocks.api.mockRejectedValueOnce(new ApiRequestError(404, "missing"));
   view.rerender(<CandidateContent actionItemId="missing" />);
   expect((await screen.findByRole("alert")).textContent).toContain("찾을 수 없어요");

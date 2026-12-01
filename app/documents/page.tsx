@@ -1,5 +1,6 @@
 "use client";
 import { AppSelect } from "@/components/AppSelect";
+import { EmptyState } from "@/components/EmptyState";
 
 import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -581,14 +582,11 @@ function DocumentsPageContent() {
         <span>{documents.length}건</span>
       </div>
 
-      {caregiverNeedsPatient ? (
+      {caregiverNeedsPatient && !loadingRelations && !error && relations.length === 0 ? <EmptyState kind="connection" title="서류를 함께 볼 분을 연결해 주세요" description="개인과 연결하면 그분의 병원 서류와 쉬운 설명을 함께 볼 수 있어요."><Link className="btn-primary" href="/account">개인 연결 관리</Link></EmptyState> : caregiverNeedsPatient ? (
         <section className="card document-empty">
           <strong>서류를 확인할 분을 선택해 주세요.</strong>
           <p>연결된 분을 선택하면 병원 서류와 설명을 볼 수 있어요.</p>
           {loadingRelations ? <p className="page-sub">연결된 분을 확인하고 있어요…</p> : null}
-          {!loadingRelations && relations.length === 0 ? (
-            <p>연결된 분이 없어요. 내 계정에서 연결을 관리해 주세요.</p>
-          ) : null}
           {!loadingRelations && relations.length > 0 ? (
             <div className="document-patient-options">
               {relations.map((relation) => (
@@ -609,10 +607,7 @@ function DocumentsPageContent() {
       {error ? <p className="msg error">{error}</p> : null}
 
       {!loadingDocuments && !error && !caregiverNeedsPatient && documents.length === 0 ? (
-        <section className="card document-empty">
-          <strong>아직 설명이 준비된 서류가 없어요.</strong>
-          <p>올린 서류의 분석이 끝나면 이곳에서 설명을 볼 수 있어요.</p>
-        </section>
+        <EmptyState kind="document" title="아직 설명이 준비된 서류가 없어요" description="처방전이나 검사결과지를 위에서 올려 주세요. 분석이 끝나면 쉬운 설명을 이곳에서 다시 볼 수 있어요." />
       ) : null}
 
       <div className="document-list">

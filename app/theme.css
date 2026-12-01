@@ -1,0 +1,52 @@
+/* 역할별 강조색과 상태 의미를 한곳에서 관리한다. 브랜드 로고·소셜 로그인 색은 유지한다. */
+:root {
+  --font-ui: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+  --accent: #2c75a5;
+  --accent-hover: #215e87;
+  --accent-soft: #edf5fc;
+  --accent-border: #bed5e7;
+  --accent-shadow: rgba(44, 117, 165, .14);
+  --focus-ring: #2c75a5;
+  --text-strong: #284f6b;
+  --text-muted: #596b79;
+  --text-disabled: #8a97a3;
+  --surface-disabled: #e8edf2;
+  --surface-subtle: #f7f9fc;
+  --overlay-background: rgba(22, 40, 55, .48);
+  --scrollbar-thumb: rgba(36, 55, 70, .28);
+  --scrollbar-thumb-hover: rgba(36, 55, 70, .42);
+  --ivory: #fbfdff;
+  --paper: #ffffff;
+  --line: #dce4ed;
+  --ink: #243746;
+  --ink-soft: #596b79;
+  --success: #246746;
+  --success-soft: #e9f6ee;
+  --success-border: #add3ba;
+  --danger: #a23f45;
+  --kakao: #fee500;
+  --brand: var(--accent);
+  --brand-soft: var(--accent-border);
+  --role-line: var(--accent-border);
+  --role-soft: var(--accent-soft);
+  --slogan: #5a6368;
+  --radius: 18px;
+  --shadow: 0 10px 30px var(--accent-shadow);
+}
+.phone {
+  --brand: var(--accent);
+  --brand-soft: var(--accent-border);
+  --role-line: var(--accent-border);
+  --role-soft: var(--accent-soft);
+  --shadow: 0 10px 30px var(--accent-shadow);
+}
+.phone[data-role="CAREGIVER"] {
+  --accent: #6b55a5;
+  --accent-hover: #57418c;
+  --accent-soft: #f2eefb;
+  --accent-border: #d8ceec;
+  --accent-shadow: rgba(107, 85, 165, .14);
+  --focus-ring: #6b55a5;
+  --text-strong: #493d78;
+}
+.ai-result-status.is-saved { color: var(--success); background: var(--success-soft); }

@@ -1,5 +1,6 @@
 "use client";
 import { AppSelect } from "@/components/AppSelect";
+import { EmptyState } from "@/components/EmptyState";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -39,12 +40,13 @@ export default function PrevisitPage() {
     {message && <p role="alert">{message}</p>}
     {me?.role === "CAREGIVER" && ready && <section className="previsit-card">
       <label htmlFor="previsit-patient">요약할 개인</label>
-      <AppSelect id="previsit-patient" value={patientId} onChange={e => setPatientId(e.target.value)}>
-        <option value="">개인을 선택해 주세요</option>
+      <AppSelect id="previsit-patient" disabled={!targets.length} value={patientId} onChange={e => setPatientId(e.target.value)}>
+        <option value="">{targets.length ? "개인을 선택해 주세요" : "연결된 개인이 없습니다"}</option>
         {targets.map(row => <option key={row.id} value={row.patientId}>{row.counterpartName}</option>)}
       </AppSelect>
-      {!targets.length && <p>연결된 개인이 없어요. 홈에서 개인과 연결한 뒤 이용해 주세요.</p>}
+
     </section>}
+    {me?.role === "CAREGIVER" && ready && !targets.length && <EmptyState kind="connection" title="요약할 분을 먼저 연결해 주세요" description="연결된 분의 건강기록을 모아 진료 전에 의료진에게 전할 내용을 확인할 수 있어요."><Link className="btn-primary" href="/account">개인 연결 관리</Link></EmptyState>}
     {me && ready && (me.role === "PATIENT" || !!patientId) &&
       <PrevisitSummaryPanel key={`${me.id}:${me.role === "CAREGIVER" ? patientId : "self"}`} userId={me.id} patientId={me.role === "CAREGIVER" ? patientId : undefined} />}
   </PhoneFrame>;

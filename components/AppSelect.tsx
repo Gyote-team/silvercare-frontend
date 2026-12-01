@@ -19,8 +19,10 @@ function menuStyle(select: HTMLSelectElement): CSSProperties {
       position: "fixed", width, left: Math.max(12, Math.min(box.left, window.innerWidth - width - 12)),
       ...(flip ? { bottom: window.innerHeight - box.top + 6 } : { top: box.bottom + 6 }),
       maxHeight: Math.max(70, Math.min(320, flip ? above : below)), fontFamily: computed.fontFamily, fontSize: computed.fontSize,
-      "--select-accent": computed.getPropertyValue("--deep-green"), "--select-soft": computed.getPropertyValue("--pale-green")
-    } as CSSProperties & { "--select-accent": string; "--select-soft": string };
+      "--select-accent": computed.getPropertyValue("--accent"), "--select-soft": computed.getPropertyValue("--accent-soft"),
+      "--accent": computed.getPropertyValue("--accent"), "--accent-border": computed.getPropertyValue("--accent-border"),
+      "--accent-shadow": computed.getPropertyValue("--accent-shadow"), "--focus-ring": computed.getPropertyValue("--focus-ring")
+    } as CSSProperties & { [key: `--${string}`]: string | number };
 }
 
 
