@@ -21,7 +21,7 @@ export function VisitManager() {
   const [targetError, setTargetError] = useState("");
   const [targetReload, setTargetReload] = useState(0);
   const [page, setPage] = useState(emptyPage);
-  const [filter, setFilter] = useState<VisitFilter>("ACTIVE");
+  const [filter, setFilter] = useState<VisitFilter>("ALL");
   const [fetching, setFetching] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
@@ -112,7 +112,7 @@ export function VisitManager() {
     {message && <p className="visit-success" role="status">{message}</p>}
     {caregiver && ready && !targets.length && <EmptyState kind="connection" title="돌보는 분과 먼저 연결해 주세요" description="연결을 수락하면 그분의 병원 방문과 기록을 함께 관리할 수 있어요. 본인 방문은 개인 계정에서 관리해요."><Link className="btn-primary" href="/account">개인 연결 관리</Link></EmptyState>}
     {canManage && <div className="visit-list-heading"><h2>방문 목록</h2><label>방문 상태 <AppSelect aria-label="방문 상태 필터" value={filter} disabled={busy} onChange={event => setFilter(event.target.value as VisitFilter)}>
-      <option value="ACTIVE">예정·완료</option><option value="ALL">전체</option><option value="SCHEDULED">방문 예정</option><option value="DONE">방문 완료</option><option value="CANCELED">취소된 방문</option>
+      <option value="ALL">전체</option><option value="ACTIVE">예정·완료</option><option value="SCHEDULED">방문 예정</option><option value="DONE">방문 완료</option><option value="CANCELED">취소된 방문</option>
     </AppSelect></label></div>}
     {error && <div className="visit-error" role="alert"><p>{error}</p><button className="btn-out" disabled={busy || fetching} onClick={() => setReload(value => value + 1)}>목록 다시 불러오기</button></div>}
     {fetching && !page.items.length && <p role="status">방문을 불러오는 중…</p>}
