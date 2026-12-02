@@ -2,10 +2,11 @@ import { api, ApiRequestError } from "./api";
 export type ScheduleType = "MEDICATION" | "REVISIT" | "TEST" | "PERSONAL" | "OTHER";
 export type ScheduleStatus = "SCHEDULED" | "COMPLETED" | "CANCELLED";
 export type ScheduleInput = {
+  notificationEnabled?: boolean;
   title: string; scheduleType: ScheduleType; startsAt: string; endsAt: string | null;
   repeatFrequency: "NONE" | "DAILY" | "WEEKLY"; repeatInterval: number; repeatUntil: string | null;
 };
-export type Schedule = ScheduleInput & { scheduleId: string; patientId: string; actionItemId: string | null;
+export type Schedule = Omit<ScheduleInput, "notificationEnabled"> & { notificationEnabled: boolean; scheduleId: string; patientId: string; actionItemId: string | null;
   status: ScheduleStatus; version: number; nextOccurrenceAt: string | null };
 export type ScheduleRange = { from?: string; to?: string };
 export type SchedulePage = { items: Schedule[]; page: number; size: number; totalCount: number | null; nextCursor: string | null; hasMore: boolean };
