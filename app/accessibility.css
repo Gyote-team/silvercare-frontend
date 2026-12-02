@@ -180,6 +180,12 @@ html[data-easy-mode="true"] .phone .account-menu > .account-avatar { width: 52px
 .account-menu > .account-avatar svg { display: block; width: 24px; height: 24px; flex-shrink: 0; }
 html[data-easy-mode="true"] .account-menu > .account-avatar svg { width: 28px; height: 28px; }
 .account-dropdown-user { padding: 12px 14px; border-bottom: 1px solid var(--line); color: var(--text-strong); font-size: .9375rem; font-weight: 750; line-height: 1.5; overflow-wrap: anywhere; }
+.account-request { padding: 18px; min-width: 0; overflow-wrap: anywhere; }
+.account-request + .account-request { border-top: 1px solid var(--line); }
+.account-request > strong { color: var(--text-strong); font-size: 1rem; }
+.account-request > p { color: var(--text-muted); font-size: .875rem; line-height: 1.7; }
+.account-request-actions { display: grid; gap: 10px; }
+.phone .account-request-actions > button { width: 100%; margin: 0; }
 .ai-result-notice { margin: 16px 0; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--accent-soft); color: var(--ink); line-height: 1.7; }
 .ai-result-detail > .ai-result-notice { margin: 16px; }
 .ai-result-notice strong { font-size: 1rem; color: var(--text-strong); }
