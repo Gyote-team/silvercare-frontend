@@ -587,6 +587,7 @@ function DocumentsPageContent() {
           <strong>서류를 확인할 분을 선택해 주세요.</strong>
           <p>연결된 분을 선택하면 병원 서류와 설명을 볼 수 있어요.</p>
           {loadingRelations ? <p className="page-sub">연결된 분을 확인하고 있어요…</p> : null}
+          {!loadingRelations && error && <Link className="btn-out" href="/account">개인 연결 관리</Link>}
           {!loadingRelations && relations.length > 0 ? (
             <div className="document-patient-options">
               {relations.map((relation) => (
