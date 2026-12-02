@@ -1,5 +1,6 @@
 "use client";
 import { AppSelect } from "@/components/AppSelect";
+import { EmptyState } from "@/components/EmptyState";
 
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
@@ -33,13 +34,14 @@ function CandidateScope({ me }: { me: Me }) {
   const allowed = me.role === "PATIENT" || (caregiver && targets?.some(row => row.patientId === patientId));
   return <>
     {caregiver && <section className="candidate-card"><label htmlFor="candidate-patient">확인할 개인</label>
-      {targets && <AppSelect id="candidate-patient" value={patientId} onChange={e => router.replace(`/action-items${actionQuery(e.target.value, status)}`)}><option value="">개인을 선택해 주세요</option>{targets.map(row => <option key={row.id} value={row.patientId}>{row.counterpartName}</option>)}</AppSelect>}
+      {targets && <AppSelect id="candidate-patient" disabled={!targets.length} value={patientId} onChange={e => router.replace(`/action-items${actionQuery(e.target.value, status)}`)}><option value="">{targets.length ? "개인을 선택해 주세요" : "연결된 개인이 없습니다"}</option>{targets.map(row => <option key={row.id} value={row.patientId}>{row.counterpartName}</option>)}</AppSelect>}
       {!targets && !error && <p role="status">연결된 개인을 확인하고 있어요…</p>}
       {error && <div role="alert"><p>{error}</p><button className="candidate-button" onClick={() => setAttempt(value => value + 1)}>연결 다시 확인</button></div>}
-      {targets?.length === 0 && <p>연결된 개인이 없어요. <Link href="/account">개인 연결 관리</Link></p>}
+
       {!!targets?.length && !allowed && <p>현재 연결된 개인을 선택해 주세요.</p>}
     </section>}
-    <nav className="candidate-filters" aria-label="후보 상태">{([undefined, ...Object.keys(approvalLabels)] as (ApprovalStatus | undefined)[]).map(value => <Link key={value ?? "all"} aria-current={status === value ? "page" : undefined} href={`/action-items${actionQuery(patientId, value)}`}>{value ? approvalLabels[value] : "전체"}</Link>)}</nav>
+    {targets?.length === 0 && <EmptyState kind="connection" title="안내를 함께 확인할 분을 연결해 주세요" description="연결된 분의 문서에서 찾은 복약·재진·검사 안내를 확인하고 일정으로 등록할 수 있어요."><Link className="btn-primary" href="/account">개인 연결 관리</Link></EmptyState>}
+    {allowed && <nav className="candidate-filters" aria-label="후보 상태">{([undefined, ...Object.keys(approvalLabels)] as (ApprovalStatus | undefined)[]).map(value => <Link key={value ?? "all"} aria-current={status === value ? "page" : undefined} href={`/action-items${actionQuery(patientId, value)}`}>{value ? approvalLabels[value] : "전체"}</Link>)}</nav>}
     {allowed && <CandidateList key={`${me.id}:${me.role}:${patientId ?? "self"}:${status ?? "all"}`} patientId={patientId || undefined} status={status} />}
   </>;
 }

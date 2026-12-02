@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
 import { useEffect, useState } from "react";
 import { ApiRequestError } from "@/lib/api";
 import { actionDate, actionError, actionQuery, approvalLabels, fetchActionItems, typeLabels, type ApprovalStatus, type ActionItemPage } from "@/lib/actionItems";
@@ -28,7 +29,7 @@ export function CandidateList({ patientId, status }: { patientId?: string; statu
   const query = actionQuery(patientId, status);
   return <section aria-label="할 일 후보 목록" aria-busy={busy}>
     {error && <div className="candidate-card" role="alert"><p>{error}</p><button className="candidate-button" onClick={() => { if (restart) setCursor(undefined); setAttempt(value => value + 1); }}>{restart ? "다시 불러오기" : "다음 후보 다시 불러오기"}</button><Link href="/login">로그인으로 이동</Link></div>}
-    {!busy && !error && !page.items.length && <div className="candidate-card candidate-empty"><span aria-hidden="true">✓</span><h2>아직 해당하는 후보가 없어요</h2><p>문서에서 생성된 할 일 후보가 있으면 이곳에서 확인할 수 있어요.</p></div>}
+    {!busy && !error && !page.items.length && <EmptyState kind="document" title={status ? "선택한 상태의 안내가 없어요" : "아직 확인할 안내가 없어요"} description="병원 서류에서 찾은 복약·재진·검사 안내가 이곳에 모여요. 내용을 확인한 뒤 일정으로 등록할 수 있어요.">{status ? <Link className="btn-out" href={`/action-items${actionQuery(patientId)}`}>전체 안내 보기</Link> : <Link className="btn-primary" href={patientId ? `/documents?patientId=${encodeURIComponent(patientId)}` : "/documents"}>병원 서류 보러 가기</Link>}</EmptyState>}
     <ul className="candidate-list">{page.items.map(item => <li key={item.actionItemId}><Link className={`candidate-card candidate-link${item.approvalStatus === "CANCELED" ? " is-canceled" : ""}`} href={`/action-items/${encodeURIComponent(item.actionItemId)}${query}`}>
       <div className="candidate-tags"><span className={`candidate-status ${item.approvalStatus.toLowerCase()}`}>{approvalLabels[item.approvalStatus]}</span><span>{typeLabels[item.type]}</span></div>
       <h2>{item.title}<span aria-hidden="true">›</span></h2>

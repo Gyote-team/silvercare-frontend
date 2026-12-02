@@ -60,15 +60,21 @@ export default function AccountPage() {
   const [showAddConnection, setShowAddConnection] = useState(false);
   const [inviteCode, setInviteCode] = useState("");
   const [requesting, setRequesting] = useState(false);
+  const [relationBusy, setRelationBusy] = useState(false);
+  const [relationError, setRelationError] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     if (!me) {
       return;
     }
-    api<CareRelation[]>("/api/care-relations")
-      .then(setRelations)
-      .catch(() => setRelations([]));
-  }, [me]);
+    const controller = new AbortController();
+    setRelations(null); setRelationError(false);
+    api<CareRelation[]>("/api/care-relations", { signal: controller.signal })
+      .then(rows => { if (!controller.signal.aborted) setRelations(rows); })
+      .catch(() => { if (!controller.signal.aborted) setRelationError(true); });
+    return () => controller.abort();
+  }, [me, reload]);
 
   if (loading || !me) {
     return (
@@ -80,7 +86,21 @@ export default function AccountPage() {
 
   const patient = me.role === "PATIENT";
   const connected = (relations ?? []).filter((row) => row.status === "ACTIVE");
-  const pendingCount = (relations ?? []).filter((row) => row.status === "REQUESTED").length;
+  const pending = (relations ?? []).filter((row) => row.status === "REQUESTED");
+
+  async function respondToRequest(row: CareRelation, action: "accept" | "reject" | "cancel") {
+    if (relationBusy || requesting) return;
+    if (!(action === "accept" ? row.canAccept : action === "reject" ? row.canReject : row.canCancel)) return;
+    setRelationBusy(true); setMessage("");
+    try {
+      const rows = await api<CareRelation[]>(`/api/care-relations/${row.id}/${action === "cancel" ? "request" : action}`, { method: action === "cancel" ? "DELETE" : "POST" });
+      setRelations(rows);
+      setMessage(action === "accept" ? "연결 요청을 수락했습니다." : action === "reject" ? "연결 요청을 거절했습니다." : "연결 요청을 취소했습니다.");
+    } catch {
+      setMessage("요청을 처리하지 못했어요. 연결 상태를 새로 확인한 뒤 다시 시도해 주세요.");
+      setReload(value => value + 1);
+    } finally { setRelationBusy(false); }
+  }
 
   async function onLogout() {
     const ok = window.confirm("로그아웃하면 이 기기에서 로그인이 풀립니다. 로그아웃할까요?");
@@ -92,6 +112,7 @@ export default function AccountPage() {
   }
 
   async function unlink(row: CareRelation) {
+    if (relationBusy || requesting) return;
     const label = patient ? `보호자 ${row.counterpartName}` : row.counterpartName;
     const detail = patient
       ? "끊으면 보호자는 이 기록을 보지 못합니다."
@@ -100,13 +121,14 @@ export default function AccountPage() {
     if (!ok) {
       return;
     }
+    setRelationBusy(true);
     try {
       const rows = await api<CareRelation[]>(`/api/care-relations/${row.id}`, { method: "DELETE" });
       setRelations(rows);
       setMessage("연결을 끊었습니다.");
     } catch {
       setMessage("연결을 끊지 못했습니다. 잠시 후 다시 시도해 주세요.");
-    }
+    } finally { setRelationBusy(false); }
   }
 
   // 개인 계정의 초대 코드를 복사해 추가 보호자 연결에 사용한다.
@@ -126,6 +148,7 @@ export default function AccountPage() {
   // 보호자가 다른 개인의 초대 코드로 추가 연결을 요청하고 목록을 갱신한다.
   async function requestAdditionalConnection(event: FormEvent) {
     event.preventDefault();
+    if (requesting || relationBusy) return;
     setRequesting(true);
     try {
       const rows = await api<CareRelation[]>("/api/care-relations", {
@@ -187,16 +210,16 @@ export default function AccountPage() {
       </ul>
 
       <p className="account-section-title">{patient ? "연결된 보호자" : "연결된 가족"}</p>
-      {message ? <p className="msg account-msg">{message}</p> : null}
+      {message ? <p className="msg account-msg" role="status">{message}</p> : null}
       <ul className="settings-group">
-        {relations === null ? (
+        {relationError ? <li className="settings-empty"><p role="alert">연결 목록을 불러오지 못했어요.</p><button className="btn-out" onClick={() => setReload(value => value + 1)}>연결 목록 다시 불러오기</button></li> : relations === null ? (
           <li className="settings-row">
             <span className="settings-label">불러오는 중…</span>
           </li>
         ) : connected.length === 0 ? (
           <li className="settings-empty">
             <p>아직 연결된 {patient ? "보호자가" : "가족이"} 없어요.</p>
-            <Link href="/home">{patient ? "초대 코드 보여 주기" : "초대 코드로 연결하기"} ›</Link>
+            <button className="btn-out" type="button" onClick={() => setShowAddConnection(true)}>{patient ? "초대 코드 보여 주기" : "초대 코드로 연결하기"} ›</button>
           </li>
         ) : (
           connected.map((row) => (
@@ -209,7 +232,7 @@ export default function AccountPage() {
                 </span>
               </span>
               {row.canRevoke ? (
-                <button className="linked-unlink" type="button" onClick={() => unlink(row)}>
+                <button className="linked-unlink" type="button" disabled={relationBusy || requesting} onClick={() => unlink(row)}>
                   연결 해제
                 </button>
               ) : null}
@@ -222,15 +245,20 @@ export default function AccountPage() {
             <span className="settings-chevron">›</span>
           </button>
         </li>
-        {pendingCount > 0 ? (
-          <li>
-            <Link className="settings-row settings-link" href="/home">
-              <span className="settings-label">대기 중인 연결 요청</span>
-              <span className="settings-value">{pendingCount}건 ›</span>
-            </Link>
-          </li>
-        ) : null}
       </ul>
+
+      {pending.length > 0 && <section className="account-requests" aria-labelledby="connection-requests-title">
+        <h2 id="connection-requests-title" className="account-section-title">대기 중인 연결 요청 {pending.length}건</h2>
+        <ul className="settings-group">{pending.map(row => <li key={row.id} className="account-request">
+          <strong>{row.counterpartName} 님</strong>
+          <p>{row.canAccept ? "연결을 수락하면 이 보호자가 내 건강기록과 서류를 함께 관리할 수 있어요." : "상대방이 연결 요청을 확인하고 있어요."}</p>
+          <div className="account-request-actions">
+            {row.canAccept && <button className="btn-primary" disabled={relationBusy || requesting} onClick={() => void respondToRequest(row, "accept")}>연결 수락</button>}
+            {row.canReject && <button className="btn-out" disabled={relationBusy || requesting} onClick={() => void respondToRequest(row, "reject")}>연결 거절</button>}
+            {row.canCancel && <button className="btn-out" disabled={relationBusy || requesting} onClick={() => void respondToRequest(row, "cancel")}>요청 취소</button>}
+          </div>
+        </li>)}</ul>
+      </section>}
 
       <p className="account-section-title">약관 및 정책</p>
       <ul className="settings-group">
@@ -291,7 +319,7 @@ export default function AccountPage() {
                 <p>개인이 알려 준 초대 코드를 입력해 주세요.</p>
                 <label className="sr" htmlFor="additionalInviteCode">초대 코드</label>
                 <input id="additionalInviteCode" value={inviteCode} onChange={(event) => setInviteCode(event.target.value)} maxLength={8} placeholder="예: ABC-DEF" required />
-                <button className="btn-primary" type="submit" disabled={requesting}>{requesting ? "요청 중…" : "연결 요청"}</button>
+                <button className="btn-primary" type="submit" disabled={requesting || relationBusy}>{requesting ? "요청 중…" : "연결 요청"}</button>
               </form>
             )}
           </section>

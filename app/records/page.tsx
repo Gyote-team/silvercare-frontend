@@ -1,5 +1,8 @@
 "use client";
+import { FeatureIcon } from "@/components/FeatureIcon";
 import { AppSelect } from "@/components/AppSelect";
+import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
 import "./records.css";
 import { useEffect, useRef, useState } from "react";
 import { PhoneFrame } from "@/components/PhoneFrame";
@@ -162,12 +165,12 @@ export default function RecordsPage() {
     </header>
     {caregiver ? <section className="card records-target">
       <label htmlFor="record-patient">기록할 개인</label>
-      <AppSelect id="record-patient" value={patientId} disabled={busy || voiceBusy || !ready}
+      <AppSelect id="record-patient" value={patientId} disabled={busy || voiceBusy || !ready || !targets.length}
         onChange={(e) => changeTarget(e.target.value)}>
         {!targets.length ? <option value="">연결된 개인이 없습니다</option> : null}
         {targets.map((r) => <option key={r.patientId} value={r.patientId}>{r.counterpartName}</option>)}
       </AppSelect>
-      {ready && !targets.length ? <p>개인과 연결한 뒤 기록할 수 있어요. 본인 기록은 계정 메뉴에서 개인 계정으로 전환해 주세요.</p> : null}
+
     </section> : <div className="records-owner"><span className="records-avatar">{me.name.slice(0,1)}</span><div><strong>{me.name} 님의 건강기록</strong><span>보호자 연결 없이도 혼자 기록하고 관리할 수 있어요.</span></div></div>}
     {canWrite && easy && <section className="easy-method-picker" aria-label="건강기록 작성 방법">
       <h2>어떻게 기록할까요?</h2>
@@ -176,7 +179,7 @@ export default function RecordsPage() {
       <p>방법을 바꿔도 작성 중인 내용은 유지돼요.</p>
     </section>}
     {canWrite ? <section className="records-compose" hidden={easy && activeInput !== "text"}>
-      <div className="records-compose-top"><span className="records-compose-icon" aria-hidden="true">✎</span><span>{editing ? "기록을 다듬어요" : "오늘은 어떠셨나요?"}</span><span className="records-date">{new Date().toLocaleDateString("ko-KR",{month:"long",day:"numeric"})}</span></div>
+      <div className="records-compose-top"><span className="records-compose-icon" aria-hidden="true"><FeatureIcon name="record" /></span><span>{editing ? "기록을 다듬어요" : "오늘은 어떠셨나요?"}</span><span className="records-date">{new Date().toLocaleDateString("ko-KR",{month:"long",day:"numeric"})}</span></div>
       {caregiver ? <p className="records-writer">{targetName} 님의 기록 · 작성자 {me.name}</p> : null}
       <label htmlFor="record-body">{editing ? "기록 수정" : "오늘의 건강 상태"}</label>
       <textarea id="record-body" className="record-area" value={text} maxLength={2000} disabled={busy}
@@ -197,9 +200,10 @@ export default function RecordsPage() {
       const token=generation.current;
       api<HealthRecordPage>(listPath()).then(result=>{if(token===generation.current){setPage(result);setListLoaded(true);}}).catch(()=>setMessage("음성 기록을 저장했어요. 최근 목록은 다시 불러와 주세요."));
     }} /></div>}
-    <div className="records-list-heading"><h2>최근 건강기록</h2><span>최신순</span></div>
+    {caregiver && ready && !targets.length && <EmptyState kind="connection" title="함께 기록할 분을 연결해 주세요" description="연결된 개인의 건강기록을 함께 작성하고 확인할 수 있어요. 본인 기록은 개인 계정에서 남길 수 있어요."><Link className="btn-primary" href="/account">개인 연결 관리</Link></EmptyState>}
+    {canWrite && <div className="records-list-heading"><h2>최근 건강기록</h2><span>최신순</span></div>}
     {fetching && !page.items.length ? <p>불러오는 중…</p> : null}
-    {!fetching && canWrite && listLoaded && !page.items.length ? <section className="records-empty"><span className="records-empty-icon" aria-hidden="true">✎</span><strong>첫 건강기록을 남겨 보세요</strong><p>오늘 남긴 기록이 다음 진료 때<br />몸 상태를 설명하는 데 도움이 돼요.</p></section> : null}
+    {!fetching && canWrite && listLoaded && !page.items.length ? <EmptyState title="첫 건강기록을 남겨 보세요" description="오늘의 식사나 수면, 불편한 곳을 짧게 적어도 좋아요. 다음 진료 때 몸 상태를 설명하는 데 도움이 돼요."><button className="btn-out" disabled={busy || voiceBusy} onClick={() => { setInputMethod("text"); requestAnimationFrame(() => document.getElementById("record-body")?.focus()); }}>직접 기록하기</button></EmptyState> : null}
     {!fetching && canWrite && !listLoaded ? <button className="btn-out" disabled={busy} onClick={() => {
       if (!text.trim() || window.confirm("작성 중인 내용을 지우고 다시 불러올까요?")) setReload((value) => value + 1);
     }}>기록 다시 불러오기</button> : null}

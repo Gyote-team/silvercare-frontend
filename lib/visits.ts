@@ -36,9 +36,22 @@ export function visitListPath(patientId: string | undefined, filter: VisitFilter
   const includeCanceled = filter === "ALL" || filter === "CANCELED";
   const params = new URLSearchParams({ includeCanceled: String(includeCanceled), size: "20" });
   if (patientId) params.set("patientId", patientId);
-  if (filter !== "ALL" && filter !== "ACTIVE") params.set("visitStatus", filter);
   if (cursor) params.set("cursor", cursor);
   return `/api/visits?${params}`;
+}
+export async function fetchVisitPage(patientId: string | undefined, filter: VisitFilter, cursor?: string, signal?: AbortSignal): Promise<VisitPage> {
+  // 현재 서버는 취소 포함 여부만 지원한다. 세부 상태는 응답에서 거르되,
+  // 빈 서버 페이지 때문에 뒤쪽에 있는 해당 상태의 방문을 놓치지 않는다.
+  const seen = new Set<string>();
+  if (cursor) seen.add(cursor);
+  while (true) {
+    const result = await api<VisitPage>(visitListPath(patientId, filter, cursor), { signal });
+    const items = result.items.filter(visit => filter === "ALL" || (filter === "ACTIVE" ? visit.visitStatus !== "CANCELED" : visit.visitStatus === filter));
+    if (items.length || !result.hasNext || !result.nextCursor) return { ...result, items };
+    if (seen.has(result.nextCursor)) throw new Error("방문 목록의 다음 페이지를 불러오지 못했어요.");
+    cursor = result.nextCursor;
+    seen.add(cursor);
+  }
 }
 export function getVisit(id: string, signal?: AbortSignal) { return api<Visit>(`/api/visits/${encodeURIComponent(id)}`, { signal }); }
 export function writeVisit(input: VisitInput, id?: string) {
