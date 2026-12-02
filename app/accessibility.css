@@ -186,6 +186,10 @@ html[data-easy-mode="true"] .account-menu > .account-avatar svg { width: 28px; h
 .account-request > p { color: var(--text-muted); font-size: .875rem; line-height: 1.7; }
 .account-request-actions { display: grid; gap: 10px; }
 .phone .account-request-actions > button { width: 100%; margin: 0; }
+.phone .settings-row { flex-wrap: wrap; gap: 10px; }
+.phone .settings-value { min-width: 0; max-width: 100%; margin-left: auto; }
+.phone .invite-inline { white-space: nowrap; }
+.phone .settings-inline-btn { flex-shrink: 0; min-width: 44px; min-height: 44px; white-space: nowrap; }
 .ai-result-notice { margin: 16px 0; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--accent-soft); color: var(--ink); line-height: 1.7; }
 .ai-result-detail > .ai-result-notice { margin: 16px; }
 .ai-result-notice strong { font-size: 1rem; color: var(--text-strong); }
