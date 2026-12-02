@@ -27,11 +27,11 @@ export function ScheduleList({ patientId, range = {} }: { patientId?: string; ra
     return () => controller.abort();
   }, [patientId, page, attempt, range.from, range.to]);
   return <>
-    <form className="schedule-period-filter candidate-card" aria-label="일정 기간 검색" onSubmit={event => { event.preventDefault(); if (from && to && from > to) { setRangeError("종료 날짜는 시작 날짜와 같거나 이후여야 해요."); return; } setRangeError(""); router.replace(`/schedules${scheduleQuery(patientId, { from, to })}`); }}>
+    <form className="schedule-period-filter candidate-card" aria-label="일정 기간 검색" onSubmit={event => { event.preventDefault(); if (from && to && from > to) { setRangeError("종료 날짜는 시작 날짜와 같거나 이후여야 해요."); return; } setRangeError(""); router.push(`/schedules${scheduleQuery(patientId, { from, to })}`); }}>
       <h2>언제 일정을 볼까요?</h2>
       <p className="candidate-meta">선택한 날짜를 포함해 찾아요. 기간 안에 반복되는 복약 일정도 보여요.</p>
-      <div className="schedule-period-dates"><label>조회 시작일<input type="date" value={from} min="2000-01-01" max="2100-12-31" onChange={e => setFrom(e.target.value)} /></label><label>조회 종료일<input type="date" value={to} min={from || "2000-01-01"} max="2100-12-31" onChange={e => setTo(e.target.value)} /></label></div>
-      <div className="schedule-period-buttons"><button className="candidate-button schedule-primary" type="submit">기간으로 찾기</button><button className="candidate-button" type="button" disabled={!from && !to && !range.from && !range.to} onClick={() => { setFrom(""); setTo(""); setRangeError(""); router.replace(`/schedules${scheduleQuery(patientId)}`); }}>기간 지우기</button></div>
+      <div className="schedule-period-dates"><label>조회 시작일<input type="date" value={from} min="2000-01-01" max={to || "2100-12-31"} onChange={e => setFrom(e.target.value)} /></label><label>조회 종료일<input type="date" value={to} min={from || "2000-01-01"} max="2100-12-31" onChange={e => setTo(e.target.value)} /></label></div>
+      <div className="schedule-period-buttons"><button className="candidate-button schedule-primary" type="submit">기간으로 찾기</button><button className="candidate-button" type="button" disabled={!from && !to && !range.from && !range.to} onClick={() => { setFrom(""); setTo(""); setRangeError(""); router.push(`/schedules${scheduleQuery(patientId)}`); }}>기간 지우기</button></div>
       {rangeError && <p role="alert">{rangeError}</p>}
       {(range.from || range.to) && <p className="candidate-notice">{range.from || "처음"}부터 {range.to || "마지막"}까지 · 일정 시작일 순서</p>}
     </form>
