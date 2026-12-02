@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type SelectHTML
 import { createPortal } from "react-dom";
 
 type Choice = { value: string; label: string; disabled: boolean };
-type Menu = { choices: Choice[]; active: number; style: CSSProperties };
+type Menu = { choices: Choice[]; active: number; style: CSSProperties; role?: string };
 function menuStyle(select: HTMLSelectElement): CSSProperties {
     const box = select.getBoundingClientRect();
     const computed = getComputedStyle(select);
@@ -19,10 +19,7 @@ function menuStyle(select: HTMLSelectElement): CSSProperties {
       position: "fixed", width, left: Math.max(12, Math.min(box.left, window.innerWidth - width - 12)),
       ...(flip ? { bottom: window.innerHeight - box.top + 6 } : { top: box.bottom + 6 }),
       maxHeight: Math.max(70, Math.min(320, flip ? above : below)), fontFamily: computed.fontFamily, fontSize: computed.fontSize,
-      "--select-accent": computed.getPropertyValue("--accent"), "--select-soft": computed.getPropertyValue("--accent-soft"),
-      "--accent": computed.getPropertyValue("--accent"), "--accent-border": computed.getPropertyValue("--accent-border"),
-      "--accent-shadow": computed.getPropertyValue("--accent-shadow"), "--focus-ring": computed.getPropertyValue("--focus-ring")
-    } as CSSProperties & { [key: `--${string}`]: string | number };
+    };
 }
 
 
@@ -68,7 +65,7 @@ export function AppSelect({ children, className, onChange, onPointerDown, onMous
     if (!select || disabled) return;
     select.focus();
     const choices = Array.from(select.options, option => ({ value: option.value, label: option.label, disabled: option.disabled || (option.parentElement instanceof HTMLOptGroupElement && option.parentElement.disabled) }));
-    setMenu({ choices, active: Math.max(0, select.selectedIndex), style: menuStyle(select) });
+    setMenu({ choices, active: Math.max(0, select.selectedIndex), style: menuStyle(select), role: select.closest("[data-role]")?.getAttribute("data-role") ?? undefined });
   }
   function choose(index: number) {
     const select = native.current;
@@ -106,7 +103,7 @@ export function AppSelect({ children, className, onChange, onPointerDown, onMous
           if (index >= 0) setMenu({ ...menu, active: index });
         }
       }}>{children}</select>
-    {menu && createPortal(<div ref={list} id={id} className="app-select-menu" role="listbox" aria-label={props["aria-label"] ?? native.current?.labels?.[0]?.textContent?.trim() ?? "항목 선택"} style={menu.style}>
+    {menu && createPortal(<div ref={list} id={id} className="app-select-menu" data-role={menu.role} role="listbox" aria-label={props["aria-label"] ?? native.current?.labels?.[0]?.textContent?.trim() ?? "항목 선택"} style={menu.style}>
       {menu.choices.map((choice, index) => <div key={`${index}:${choice.value}`} id={`${id}-${index}`} role="option" aria-selected={choice.value === native.current?.value} aria-disabled={choice.disabled || undefined} className={`app-select-option${index === menu.active ? " is-active" : ""}`} onPointerMove={() => { if (!choice.disabled) setMenu(previous => previous ? { ...previous, active: index } : null); }} onPointerDown={event => event.preventDefault()} onClick={event => { event.preventDefault(); event.stopPropagation(); choose(index); }}>
         <span>{choice.label}</span><span aria-hidden="true" className="app-select-check">{choice.value === native.current?.value ? "✓" : ""}</span>
       </div>)}

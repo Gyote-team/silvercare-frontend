@@ -40,7 +40,8 @@
   --role-soft: var(--accent-soft);
   --shadow: 0 10px 30px var(--accent-shadow);
 }
-.phone[data-role="CAREGIVER"] {
+.phone[data-role="CAREGIVER"],
+.app-select-menu[data-role="CAREGIVER"] {
   --accent: #6b55a5;
   --accent-hover: #57418c;
   --accent-soft: #f2eefb;

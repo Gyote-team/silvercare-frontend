@@ -162,7 +162,7 @@ body, button, input, select, textarea, option, optgroup { font-family: var(--fon
 .app-select-option { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; padding: 12px 14px; margin: 2px 0; border-radius: 10px; font-size: inherit; line-height: 1.5; cursor: pointer; overflow-wrap: anywhere; }
 .app-select-option > span:first-child { min-width: 0; }
 .app-select-option.is-active { background: #f1f5f8; }
-.app-select-option[aria-selected="true"] { background: var(--select-soft, var(--surface-subtle)); color: var(--select-accent, var(--ink)); font-weight: 700; }
+.app-select-option[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
 .app-select-option[aria-disabled="true"] { color: var(--text-disabled); cursor: default; background: #fff; }
 .app-select-check { flex: 0 0 20px; text-align: center; }
 html[data-easy-mode="true"] .app-select-option { min-height: 54px; }
