@@ -92,14 +92,23 @@ it("네트워크 결과가 불명확한 수동 등록은 자동 재전송하지 
   expect(screen.queryByText("일정 등록")).toBeNull(); expect(mocks.api).toHaveBeenCalledTimes(1);
 });
 
-it("일정 목록의 다음 페이지와 대상별 경로를 유지한다", async () => {
-  mocks.api.mockResolvedValueOnce({ items: [schedule], page: 0, size: 20, totalCount: 21 }).mockResolvedValueOnce({ items: [], page: 1, size: 20, totalCount: 21 });
+it("일정 목록은 서버 커서로 다음 결과를 조회하고 이전 커서로 돌아간다", async () => {
+  const first = { items: [schedule], page: 0, size: 20, totalCount: null, hasMore: true, nextCursor: "cursor+first" };
+  mocks.api.mockResolvedValueOnce(first)
+    .mockResolvedValueOnce({ items: [], page: 0, size: 20, totalCount: null, hasMore: false, nextCursor: null })
+    .mockResolvedValueOnce(first);
   render(<ScheduleList patientId="person" />);
   await screen.findByText("아침 복약");
   expect(screen.getByText("아침 복약").closest("a")?.getAttribute("href")).toBe("/schedules/schedule?patientId=person");
   fireEvent.click(screen.getByText("다음"));
-  await waitFor(() => expect(mocks.api.mock.calls[1][0]).toBe("/api/schedules?page=1&size=20&patientId=person"));
+  await screen.findByText("이 페이지에는 일정이 없어요");
+  expect(mocks.api.mock.calls[1][0]).toBe("/api/schedules?cursorMode=true&size=20&patientId=person&cursor=cursor%2Bfirst");
   expect(screen.queryByText("아침 복약")).toBeNull();
+  expect((screen.getByText("다음") as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByText("이전"));
+  await screen.findByText("아침 복약");
+  expect(mocks.api.mock.calls[2][0]).toBe("/api/schedules?cursorMode=true&size=20&patientId=person");
+  expect(screen.queryByText(/전체 .*건/)).toBeNull();
 });
 
 it("날짜 입력은 실행 브라우저의 시간대와 무관하게 한국 시간으로 표시한다", () => {
@@ -129,16 +138,16 @@ it("완료된 일정은 읽기 전용으로 표시하고 다시 예정으로 수
 });
 
 it("기간 검색은 대상과 한국 날짜를 API·상세 이동 경로에 유지한다", async () => {
-  mocks.api.mockResolvedValueOnce({ items: [schedule], page: 0, size: 20, totalCount: 1 });
+  mocks.api.mockResolvedValueOnce({ items: [schedule], page: 0, size: 20, totalCount: null, hasMore: false, nextCursor: null });
   render(<ScheduleList patientId="person" range={{ from: "2026-12-01", to: "2026-12-07" }} />);
   await screen.findByText("아침 복약");
-  expect(mocks.api.mock.calls[0][0]).toBe("/api/schedules?page=0&size=20&patientId=person&from=2026-12-01&to=2026-12-07");
+  expect(mocks.api.mock.calls[0][0]).toBe("/api/schedules?cursorMode=true&size=20&patientId=person&from=2026-12-01&to=2026-12-07");
   expect(screen.getByText("아침 복약").closest("a")?.getAttribute("href")).toContain("from=2026-12-01&to=2026-12-07");
   fireEvent.click(screen.getByText("기간 지우기"));
   expect(mocks.push).toHaveBeenCalledWith("/schedules?patientId=person");
 });
 it("역전된 검색 기간은 막고 날짜만 변경해도 바로 요청하지 않는다", async () => {
-  mocks.api.mockResolvedValueOnce({ items: [], page: 0, size: 20, totalCount: 0 });
+  mocks.api.mockResolvedValueOnce({ items: [], page: 0, size: 20, totalCount: null, hasMore: false, nextCursor: null });
   render(<ScheduleList />);
   await screen.findByText("등록된 일정이 없어요");
   fireEvent.change(screen.getByLabelText("조회 시작일"), { target: { value: "2026-12-07" } });
@@ -147,4 +156,19 @@ it("역전된 검색 기간은 막고 날짜만 변경해도 바로 요청하지
   fireEvent.submit(screen.getByRole("form", { name: "일정 기간 검색" }));
   expect(screen.getByRole("alert").textContent).toContain("종료 날짜");
   expect(mocks.push).not.toHaveBeenCalled();
+});
+
+it("검사 상한으로 빈 결과가 오면 계속 찾고, 조회 실패 후에도 같은 커서로 재시도한다", async () => {
+  mocks.api.mockResolvedValueOnce({ items: [], page: 0, size: 20, totalCount: null, hasMore: true, nextCursor: "checkpoint" })
+    .mockRejectedValueOnce(new Error("network"))
+    .mockResolvedValueOnce({ items: [schedule], page: 0, size: 20, totalCount: null, hasMore: false, nextCursor: null });
+  render(<ScheduleList patientId="person" range={{ from: "2026-12-01", to: "2026-12-07" }} />);
+  await screen.findByText("조건에 맞는 일정을 이어서 찾아볼까요?");
+  expect(screen.queryByText("선택한 기간의 일정이 없어요")).toBeNull();
+  fireEvent.click(screen.getByText("계속 찾기"));
+  fireEvent.click(await screen.findByText("다시 불러오기"));
+  await screen.findByText("아침 복약");
+  const request = "/api/schedules?cursorMode=true&size=20&patientId=person&from=2026-12-01&to=2026-12-07&cursor=checkpoint";
+  expect(mocks.api.mock.calls[1][0]).toBe(request);
+  expect(mocks.api.mock.calls[2][0]).toBe(request);
 });
