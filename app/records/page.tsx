@@ -1,4 +1,5 @@
 "use client";
+import { FeatureIcon } from "@/components/FeatureIcon";
 import { AppSelect } from "@/components/AppSelect";
 import Link from "next/link";
 import { EmptyState } from "@/components/EmptyState";
@@ -178,7 +179,7 @@ export default function RecordsPage() {
       <p>방법을 바꿔도 작성 중인 내용은 유지돼요.</p>
     </section>}
     {canWrite ? <section className="records-compose" hidden={easy && activeInput !== "text"}>
-      <div className="records-compose-top"><span className="records-compose-icon" aria-hidden="true">✎</span><span>{editing ? "기록을 다듬어요" : "오늘은 어떠셨나요?"}</span><span className="records-date">{new Date().toLocaleDateString("ko-KR",{month:"long",day:"numeric"})}</span></div>
+      <div className="records-compose-top"><span className="records-compose-icon" aria-hidden="true"><FeatureIcon name="record" /></span><span>{editing ? "기록을 다듬어요" : "오늘은 어떠셨나요?"}</span><span className="records-date">{new Date().toLocaleDateString("ko-KR",{month:"long",day:"numeric"})}</span></div>
       {caregiver ? <p className="records-writer">{targetName} 님의 기록 · 작성자 {me.name}</p> : null}
       <label htmlFor="record-body">{editing ? "기록 수정" : "오늘의 건강 상태"}</label>
       <textarea id="record-body" className="record-area" value={text} maxLength={2000} disabled={busy}

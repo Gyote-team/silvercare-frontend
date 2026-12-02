@@ -14,6 +14,12 @@ html[data-text-size="extra"] { font-size: 24px; }
 .text-size-heading p { font-size: .8rem; color: var(--ink-soft); margin: 0 0 8px; }
 .text-size-heading h2 { font-size: 1.4rem; margin: 0; color: var(--text-strong); }
 .text-size-close { min-width: 44px; min-height: 44px; border: 0; border-radius: 50%; background: #f2f6f9; color: var(--ink); font: inherit; font-size: 1.6rem; cursor: pointer; }
+.text-size-close { display: grid; place-items: center; flex-shrink: 0; padding: 0; line-height: 1; }
+/* 작은 아이콘 상자는 본문 줄 높이와 긴 옆 문구의 영향을 받지 않는다. */
+.phone :is(.home-action-icon, .records-compose-icon, .records-empty-icon, .privacy-icon, .target-avatar, .chat-session-icon, .doc-stack, .chat-ai-mark, .result-save-icon, .voice-selected-symbol, .notification-symbol) { flex-shrink: 0; line-height: 1; }
+.phone .home-action-icon svg { display: block; width: 62%; height: 62%; }
+.phone .records-compose-icon svg { display: block; width: 70%; height: 70%; }
+.phone :is(.home-chevron, .voice-file-arrow) { flex-shrink: 0; line-height: 1; }
 .text-size-description { font-size: .9rem; line-height: 1.7; color: var(--ink-soft); }
 .text-size-options { padding: 0; border: 0; margin: 20px 0; display: grid; gap: 10px; min-width: 0; }
 .text-size-options label { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 14px; padding: 13px; cursor: pointer; }
