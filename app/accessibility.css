@@ -176,8 +176,10 @@ html[data-easy-mode="true"] .phone .record-actions-dropdown { top: calc(100% + 6
 .phone .tab-btn .tab-label { word-break: keep-all; overflow-wrap: normal; white-space: normal; }
 .phone .account-avatar:not(.large), .phone .notification-bell { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
 html[data-easy-mode="true"] .phone .app-topbar { height: 80px; }
-html[data-easy-mode="true"] .phone .account-avatar { width: 52px; height: 62px; border-radius: 14px; flex-direction: column; gap: 3px; }
-html[data-easy-mode="true"] .phone .account-menu-caption { font-size: .65rem; line-height: 1.2; }
+html[data-easy-mode="true"] .phone .account-menu > .account-avatar { width: 52px; height: 52px; border-radius: 50%; }
+.account-menu > .account-avatar svg { display: block; width: 24px; height: 24px; flex-shrink: 0; }
+html[data-easy-mode="true"] .account-menu > .account-avatar svg { width: 28px; height: 28px; }
+.account-dropdown-user { padding: 12px 14px; border-bottom: 1px solid var(--line); color: var(--text-strong); font-size: .9375rem; font-weight: 750; line-height: 1.5; overflow-wrap: anywhere; }
 .ai-result-notice { margin: 16px 0; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--accent-soft); color: var(--ink); line-height: 1.7; }
 .ai-result-detail > .ai-result-notice { margin: 16px; }
 .ai-result-notice strong { font-size: 1rem; color: var(--text-strong); }
