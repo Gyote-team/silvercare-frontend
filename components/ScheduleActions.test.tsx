@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({ api: vi.fn(), replace: vi.fn() }));
 vi.mock("@/lib/api", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/api")>(), api: mocks.api }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: mocks.replace }), useSearchParams: () => new URLSearchParams() }));
 const candidate = { actionItemId: "candidate", patientId: "person", title: "복약 안내", type: "MEDICATION", approvalStatus: "PENDING", sourceDocumentDeleted: false, estimatedAt: "2026-12-01T00:00:00Z" } as ActionItem;
-const schedule: Schedule = { scheduleId: "schedule", patientId: "person", actionItemId: "candidate", title: "아침 복약", scheduleType: "MEDICATION", startsAt: "2026-12-01T00:00:00Z", endsAt: null, repeatFrequency: "DAILY", repeatInterval: 1, repeatUntil: "2026-12-07", status: "SCHEDULED", nextOccurrenceAt: "2026-12-01T00:00:00Z", version: 2 };
+const schedule: Schedule = { notificationEnabled: true, scheduleId: "schedule", patientId: "person", actionItemId: "candidate", title: "아침 복약", scheduleType: "MEDICATION", startsAt: "2026-12-01T00:00:00Z", endsAt: null, repeatFrequency: "DAILY", repeatInterval: 1, repeatUntil: "2026-12-07", status: "SCHEDULED", nextOccurrenceAt: "2026-12-01T00:00:00Z", version: 2 };
 beforeEach(() => { mocks.api.mockReset(); mocks.replace.mockReset(); });
 afterEach(cleanup);
 
@@ -135,8 +135,9 @@ it("꺼진 일정 알림은 제목을 수정해도 꺼진 값으로 전송한다
   fireEvent.click(screen.getByText("저장"));
   expect(save.mock.calls[0][0][0].notificationEnabled).toBe(false);
 });
-it("후보의 여러 복약 시간에 선택한 알림 설정을 함께 전송한다", () => {
+it("후보에서 끈 알림 설정을 모든 복약 시간에 함께 전송한다", () => {
   const save = vi.fn(); render(<ScheduleForm initial={{ title: "복약", startsAt: schedule.startsAt }} lockedType="MEDICATION" allowMultiple submitLabel="저장" onSave={save} />);
+  expect((screen.getByRole("switch", { name: "복약 알림 받기" }) as HTMLInputElement).checked).toBe(true);
   fireEvent.click(screen.getByRole("switch", { name: "복약 알림 받기" }));
   fireEvent.click(screen.getByText("+ 복약 시간 추가"));
   fireEvent.change(screen.getByLabelText("추가 복약 시간 1"), { target: { value: "19:00" } });

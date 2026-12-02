@@ -6,7 +6,7 @@ export type ScheduleInput = {
   title: string; scheduleType: ScheduleType; startsAt: string; endsAt: string | null;
   repeatFrequency: "NONE" | "DAILY" | "WEEKLY"; repeatInterval: number; repeatUntil: string | null;
 };
-export type Schedule = ScheduleInput & { scheduleId: string; patientId: string; actionItemId: string | null;
+export type Schedule = Omit<ScheduleInput, "notificationEnabled"> & { notificationEnabled: boolean; scheduleId: string; patientId: string; actionItemId: string | null;
   status: ScheduleStatus; version: number; nextOccurrenceAt: string | null };
 export type SchedulePage = { items: Schedule[]; page: number; size: number; totalCount: number };
 export const scheduleTypes: Record<ScheduleType, string> = { MEDICATION: "복약", REVISIT: "재진", TEST: "검사", PERSONAL: "개인 일정", OTHER: "기타" };
