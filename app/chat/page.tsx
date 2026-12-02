@@ -485,7 +485,7 @@ function ChatContent() {
         >
           <span aria-hidden="true">▤</span>
         </button>
-        <textarea value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="더 자세한 질문을 남겨 주세요…" rows={1} />
+        <textarea value={question} onChange={(event) => setQuestion(event.target.value)} aria-label="AI에게 질문하기" placeholder="더 자세한 질문을 남겨 주세요…" rows={1} />
         <button type="submit" aria-label="질문 보내기" disabled={!question.trim() || !selectedCount || busy}>
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5" /></svg>
         </button>

@@ -159,10 +159,17 @@ export function VoiceRecorder({ patientId, visitId, disabled = false, readOnly =
       <label className="voice-consent"><input type="checkbox" checked={consent} disabled={locked} onChange={event=>setConsent(event.target.checked)}/><span>{visitId?"녹음 전 참석자에게 알리고 동의를 받았으며, 음성 변환을 위한 처리에 동의합니다.":"음성을 글로 바꾸기 위한 녹음 파일 처리에 동의합니다."}</span></label>
       <div className="voice-controls">
         {recording?<button type="button" className="btn-primary" onClick={()=>recorder.current?.stop()}>■ 녹음 마치기 · {Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</button>:<button type="button" className="btn-primary" disabled={locked||!consent} onClick={start}>🎙 녹음 시작</button>}
-        <label htmlFor={`${prefix}-file`}>또는 음성 파일 선택 <input id={`${prefix}-file`} type="file" accept=".wav,.mp3,.m4a,.webm,.ogg,audio/*" disabled={locked} onChange={event=>{selectFile(event.target.files?.[0]??null);event.target.value="";}}/></label>
+        <div className="voice-file-picker">
+          <input className="voice-file-input" id={`${prefix}-file`} type="file" aria-label="음성 파일 첨부" aria-describedby={`${prefix}-file-help`} accept=".wav,.mp3,.m4a,.webm,.ogg,audio/*" disabled={locked} onChange={event=>{selectFile(event.target.files?.[0]??null);event.target.value="";}}/>
+          <label className="voice-file-button" htmlFor={`${prefix}-file`}>
+            <span className="voice-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m9 12 6-6a3.5 3.5 0 0 1 5 5L10 21a5 5 0 0 1-7-7L13 4"/><path d="m6 15 9-9"/></svg></span>
+            <span className="voice-file-copy"><strong>음성 파일 첨부</strong><span>{file ? "다른 파일을 선택해 바꿀 수 있어요" : "저장된 음성을 선택해 주세요"}</span></span>
+            <span className="voice-file-arrow" aria-hidden="true">›</span>
+          </label>
+        </div>
       </div>
-      <p className="voice-help">녹음 최대 {maxSeconds/60}분 · 파일 최대 20MB · WAV, MP3, M4A, WebM, OGG</p>
-      {file&&<div className="voice-selected"><span>{file.name} · {(file.size/1024/1024).toFixed(1)}MB</span><button type="button" className="btn-primary" disabled={locked||!consent} onClick={upload}>{busy?"올리는 중…":"음성을 글로 바꾸기"}</button><button type="button" className="btn-out" disabled={locked} onClick={()=>selectFile(null)}>파일 선택 취소</button></div>}
+      <p className="voice-help" id={`${prefix}-file-help`}>녹음 최대 {maxSeconds/60}분 · 파일 최대 20MB · WAV, MP3, M4A, WebM, OGG</p>
+      {file&&<div className="voice-selected"><div className="voice-selected-file" role="status"><span className="voice-selected-symbol" aria-hidden="true">♪</span><span><strong>{file.name}</strong><small>{file.size < 1024 * 1024 ? `${Math.max(1, Math.ceil(file.size / 1024))}KB` : `${(file.size / 1024 / 1024).toFixed(1)}MB`} · 첨부한 음성</small></span></div><button type="button" className="btn-primary" disabled={locked||!consent} onClick={upload}>{busy?"올리는 중…":"음성을 글로 바꾸기"}</button><button type="button" className="btn-out" disabled={locked} onClick={()=>selectFile(null)}>파일 선택 취소</button></div>}
     </>}
     {message&&<p className="voice-message" role="status">{message}</p>}
     {error&&<p className="voice-error" role="alert">{error}</p>}

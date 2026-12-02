@@ -52,10 +52,11 @@ export function TextSizeSettings() {
       <div className="text-size-heading"><div><p>편하게 읽을 수 있도록</p><h2 id="text-size-title">화면 설정</h2></div><button className="text-size-close" type="button" aria-label="화면 설정 닫기" onClick={close}>×</button></div>
       <p className="text-size-description">편한 화면을 골라 주세요. 글씨 크기와 쉬운 모드는 따로 설정할 수 있어요.</p>
       <label className="easy-mode-control" htmlFor="easy-mode-switch">
-        <span><strong>쉬운 모드</strong><small id="easy-mode-description">큰 버튼과 쉬운 말로 보여줘요. 복약 시간과 중요한 안내는 그대로 유지돼요.</small></span>
+        <span><strong>쉬운 모드 <span className="easy-mode-state">{easy ? "켜짐" : "꺼짐"}</span></strong><small id="easy-mode-description">큰 버튼과 쉬운 말로 보여줘요. 복약 시간과 중요한 안내는 그대로 유지돼요.</small></span>
         <input id="easy-mode-switch" type="checkbox" role="switch" aria-describedby="easy-mode-description" checked={easy} onChange={event => { setEasy(event.target.checked); applyEasyMode(event.target.checked); }} />
         <span className="easy-mode-track" aria-hidden="true"><span /></span>
       </label>
+      <p className="display-mode-feedback" role="status">{easy ? "쉬운 모드를 켰어요. 기본 입력부터 단계별로 보여줘요." : "일반 모드예요. 입력 항목과 설명을 함께 보여줘요."}</p>
       <p className="text-size-section-title">글씨 크기</p>
       <fieldset className="text-size-options"><legend className="sr">글씨 크기 선택</legend>
         {(Object.entries(textSizes) as [TextSize, string][]).map(([value, label]) => <label key={value} className={size === value ? "is-selected" : ""}>
