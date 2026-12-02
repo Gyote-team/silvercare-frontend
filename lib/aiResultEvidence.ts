@@ -19,16 +19,23 @@ type StoredSource = {
 export function citedEvidence(citationJson: string | null): AiResultEvidence[] {
   if (!citationJson) return [];
 
-  const parsed = JSON.parse(citationJson) as {
+  let parsed: {
     sentences?: StoredSentence[];
     sources?: StoredSource[];
   } | null;
+  try {
+    parsed = JSON.parse(citationJson);
+  } catch {
+    return [];
+  }
   if (!parsed || !Array.isArray(parsed.sentences) || !Array.isArray(parsed.sources)) return [];
 
-  const citedIds = new Set(parsed.sentences.flatMap((sentence) =>
-    sentence.citation_ids ?? sentence.citationIds ?? []
-  ));
+  const citedIds = new Set(parsed.sentences.flatMap((sentence) => {
+    const ids = sentence?.citation_ids ?? sentence?.citationIds;
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+  }));
   return parsed.sources.flatMap((source) => {
+    if (!source || typeof source !== "object") return [];
     const citationId = source.citation_id ?? source.citationId;
     if (!citationId || !citedIds.has(citationId)) return [];
     return [{

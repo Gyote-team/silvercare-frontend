@@ -99,7 +99,10 @@ html[data-text-size="extra"] .phone .records-input-meta { gap: 8px; }
 .phone .candidate-heading > p { font-size: .95rem; }
 .phone .chat-privacy-notice { font-size: .9rem; line-height: 1.7; }
 .phone .records-input-meta, .phone .visit-hint, .phone .hint { font-size: .8rem; line-height: 1.65; }
-.phone .chat-composer { bottom: calc(var(--tabbar-height, 88px) + 8px); grid-template-columns: minmax(0, 1fr) 44px; }
+.phone .chat-composer { bottom: calc(var(--tabbar-height, 88px) + 8px); display: flex; align-items: center; gap: 8px; }
+.phone .chat-composer textarea { flex: 1 1 auto; min-width: 0; }
+.phone .chat-composer .chat-composer-document-button,
+.phone .chat-composer button[type="submit"] { flex: 0 0 46px; }
 .phone .chat-screen-active { padding-bottom: calc(var(--composer-height, 64px) + 28px); }
 .phone :is(.voice-controls, .voice-selected, .voice-job-actions) { grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .phone .voice-panel { min-width: 0; overflow-wrap: anywhere; }

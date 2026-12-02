@@ -93,6 +93,10 @@ export default function AiDocumentDetailPage() {
   const documentsHref = patientId
     ? `/documents?patientId=${encodeURIComponent(patientId)}`
     : "/documents";
+  const chatHref = `/chat?${new URLSearchParams({
+    ...(patientId ? { patientId } : {}),
+    documentId
+  }).toString()}`;
   const requestedReturnTo = searchParams.get("returnTo");
   const returnsToChat = requestedReturnTo?.startsWith("/chat?") ?? false;
   const returnsToCandidate = /^\/action-items\/[a-f0-9-]{36}(?:\?|$)/i.test(requestedReturnTo ?? "");
@@ -252,6 +256,7 @@ export default function AiDocumentDetailPage() {
             <p>{detail.documentName}</p>
             <p>{formatDate(detail.createdAt)}</p>
             <span className="tag orange">{jobStatusLabel(detail.jobStatus)}</span>
+            <Link className="btn-secondary" href={chatHref}>이 문서로 AI에게 질문하기</Link>
           </section>
 
           <AiResultStatusNotice jobStatus={detail.jobStatus} resultStatus={detail.resultStatus} />
