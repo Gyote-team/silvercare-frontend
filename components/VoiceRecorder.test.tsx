@@ -73,11 +73,40 @@ describe("음성 초안 확인",()=>{
     render(<VoiceRecorder patientId="patient-1" onSaved={vi.fn()}/>);
     fireEvent.click(screen.getByRole("checkbox"));
     const file=new File(["test audio"],"test.wav",{type:"audio/wav"});
-    fireEvent.change(screen.getByLabelText(/또는 음성 파일 선택/),{target:{files:[file]}});
+    fireEvent.change(screen.getByLabelText("음성 파일 첨부"),{target:{files:[file]}});
     fireEvent.click(screen.getByRole("button",{name:"음성을 글로 바꾸기"}));
     await screen.findByRole("alert");
     fireEvent.click(screen.getByRole("button",{name:"음성을 글로 바꾸기"}));
     await waitFor(()=>expect(mocks.upload).toHaveBeenCalledTimes(2));
     expect(mocks.upload.mock.calls[0].slice(0,5)).toEqual(mocks.upload.mock.calls[1].slice(0,5));
   });
+});
+
+
+it("첨부한 파일명과 크기를 보여주고 선택 취소 후 같은 파일을 다시 고를 수 있다", async () => {
+  render(<VoiceRecorder onSaved={vi.fn()} />);
+  const input = screen.getByLabelText("음성 파일 첨부") as HTMLInputElement;
+  const file = new File(["test audio"], "선택한 음성.wav", { type: "audio/wav" });
+  fireEvent.change(input, { target: { files: [file] } });
+  expect(screen.getByText("선택한 음성.wav")).toBeTruthy();
+  expect(screen.getByText("1KB · 첨부한 음성")).toBeTruthy();
+  expect((screen.getByRole("button", { name: "음성을 글로 바꾸기" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "파일 선택 취소" }));
+  expect(screen.queryByText("선택한 음성.wav")).toBeNull();
+  fireEvent.change(input, { target: { files: [file] } });
+  expect(screen.getByText("선택한 음성.wav")).toBeTruthy();
+});
+
+it("음성 업로드 중에는 첨부 컨트롤과 파일 취소를 잠근다", async () => {
+  let finish!: (value: VoiceJob) => void;
+  mocks.upload.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  render(<VoiceRecorder onSaved={vi.fn()} />);
+  fireEvent.click(screen.getByRole("checkbox"));
+  const input = screen.getByLabelText("음성 파일 첨부") as HTMLInputElement;
+  fireEvent.change(input, { target: { files: [new File(["audio"], "test.wav", { type: "audio/wav" })] } });
+  fireEvent.click(screen.getByRole("button", { name: "음성을 글로 바꾸기" }));
+  expect(input.disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "파일 선택 취소" }) as HTMLButtonElement).disabled).toBe(true);
+  finish({ ...draft, status: "UPLOADED", draftText: null });
+  await screen.findByText(/음성을 올렸어요/);
 });
