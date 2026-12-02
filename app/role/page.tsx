@@ -39,7 +39,7 @@ export default function RolePage() {
       <header className="login-hero login-hero-short">
         <BrandLogo compact />
         <h1 className="page-title">어떻게 쓰시나요?</h1>
-        <p className="page-sub">카카오 계정 하나에는 역할이 하나만 붙습니다.</p>
+        <p className="page-sub">내 기록을 남기거나 연결된 개인의 기록을 함께 관리할 수 있어요.</p>
       </header>
       <form className="role-form" onSubmit={onSubmit}>
         {error ? <p className="msg error">역할을 고를 수 없습니다. 다시 눌러 주세요.</p> : null}
