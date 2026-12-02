@@ -46,6 +46,7 @@ function formatDate(value: string) {
 }
 
 function jobStatusLabel(status: string) {
+  if (status === "NOT_REQUESTED") return "문서 분석 완료";
   // AI 설명 작업 상태를 사용자 안내 문구로 변환한다.
   if (status === "SUCCEEDED") return "AI 설명 완료";
   if (status === "RUNNING") return "AI 설명 생성 중";
@@ -237,7 +238,17 @@ export default function AiDocumentDetailPage() {
       </Link>
       {error ? <p className="msg error">{error}</p> : null}
 
-      {status && status.jobStatus !== "SUCCEEDED" ? (
+      {status?.jobStatus === "NOT_REQUESTED" ? (
+        <section className="card document-status-card">
+          <span className="tag">문서 분석 완료</span>
+          <h1>서류 분석이 완료됐어요</h1>
+          <p>원문을 확인하거나 AI에게 궁금한 내용을 물어보세요. 답변에서 사용한 문서 근거도 함께 확인할 수 있어요.</p>
+          <Link className="btn-secondary" href={chatHref}>이 문서로 AI에게 질문하기</Link>
+          {status.originalDocumentUrl && <a className="btn-secondary" href={`${API_BASE}${status.originalDocumentUrl}`} target="_blank" rel="noreferrer">원문 문서 보기</a>}
+        </section>
+      ) : null}
+
+      {status && status.jobStatus !== "SUCCEEDED" && status.jobStatus !== "NOT_REQUESTED" ? (
         <section className="card document-status-card">
           <span className="tag orange">{jobStatusLabel(status.jobStatus)}</span>
           <h2>{status.jobStatus === "FAILED" ? "설명을 준비하지 못했어요" : status.jobStatus === "CANCELED" ? "설명 만들기가 취소됐어요" : "서류를 읽고 설명을 준비하고 있어요"}</h2>

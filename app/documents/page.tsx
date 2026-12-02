@@ -35,6 +35,7 @@ function documentTypeLabel(type: string) {
 }
 
 function documentStatusLabel(document: AiDocumentListItem) {
+  if (document.jobStatus === "NOT_REQUESTED") return "분석 완료 · AI에게 질문하기";
   if (document.jobStatus === "SUCCEEDED") {
     if (document.resultStatus === "PARTIAL") return "일부 내용 확인";
     if (document.resultStatus === "INSUFFICIENT") return "근거 부족";
@@ -560,7 +561,7 @@ function DocumentsPageContent() {
 
   return (
     <PhoneFrame tab="documents" chatLocked={me.role === "CAREGIVER"} userName={me.name} userRole={me.role} scrollClassName="documents-screen">
-      <header className="workspace-heading"><span>병원 서류를 한곳에</span><h1>문서함</h1><p>서류를 올리고, 원문과 쉬운 설명을 함께 확인해요.</p></header>
+      <header className="workspace-heading"><span>병원 서류를 한곳에</span><h1>문서함</h1><p>서류를 올리고 원문을 확인하거나, AI에게 궁금한 내용을 물어보세요.</p></header>
 
       <div className="document-reading-guide"><span aria-hidden="true">①</span> 서류 올리기 <span aria-hidden="true">→</span><span aria-hidden="true">②</span> 설명 확인하기</div>
 
@@ -578,7 +579,7 @@ function DocumentsPageContent() {
       />
 
       <div className="section-label">
-        <span>AI 설명 문서</span>
+        <span>분석한 병원 서류</span>
         <span>{documents.length}건</span>
       </div>
 
@@ -608,7 +609,7 @@ function DocumentsPageContent() {
       {error ? <p className="msg error">{error}</p> : null}
 
       {!loadingDocuments && !error && !caregiverNeedsPatient && documents.length === 0 ? (
-        <EmptyState kind="document" title="아직 설명이 준비된 서류가 없어요" description="처방전이나 검사결과지를 위에서 올려 주세요. 분석이 끝나면 쉬운 설명을 이곳에서 다시 볼 수 있어요." />
+        <EmptyState kind="document" title="아직 분석한 서류가 없어요" description="처방전이나 검사결과지를 위에서 올려 주세요. 분석이 끝나면 원문을 확인하고 AI에게 질문할 수 있어요." />
       ) : null}
 
       <div className="document-list">
