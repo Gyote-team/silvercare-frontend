@@ -106,14 +106,19 @@ export function AccountMenu({ userName }: { userName: string }) {
         className="account-avatar"
         type="button"
         aria-label="계정 메뉴"
+        title={`${userName} 님 계정 메뉴`}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        <span>{userName.slice(0, 1)}</span><span className="easy-copy account-menu-caption">계정</span>
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+        </svg>
       </button>
       {open ? (
         <div className="account-dropdown" role="menu">
+          <div className="account-dropdown-user" role="presentation">{userName} 님</div>
           <Link className="account-item" href="/account" role="menuitem" onClick={() => setOpen(false)}>
             내 계정
           </Link>

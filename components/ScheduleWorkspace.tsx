@@ -1,5 +1,6 @@
 "use client";
 import { AppSelect } from "@/components/AppSelect";
+import { EmptyState } from "@/components/EmptyState";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -38,7 +39,7 @@ export function ScheduleList({ patientId, range = {} }: { patientId?: string; ra
     <Link className="candidate-button schedule-primary" href={`/schedules/new${scheduleQuery(patientId, range)}`}>+ 새 일정 등록</Link>
     {busy && <p role="status">일정을 불러오는 중…</p>}
     {error && <div className="candidate-card" role="alert"><p>{error}</p><button className="candidate-button" onClick={() => setAttempt(value => value + 1)}>다시 불러오기</button></div>}
-    {result && !result.items.length && <div className="candidate-card"><h2>{range.from || range.to ? "선택한 기간의 일정이 없어요" : "등록된 일정이 없어요"}</h2><p>할 일 후보를 승인하거나 직접 일정을 등록해 보세요.</p></div>}
+    {result && !result.items.length && <EmptyState kind="schedule" title={page ? "이 페이지에는 일정이 없어요" : range.from || range.to ? "선택한 기간의 일정이 없어요" : "등록된 일정이 없어요"} description="약 먹을 시간이나 다음 진료일을 등록해 보세요. 등록한 일정은 홈에서도 확인할 수 있어요."><Link className="btn-primary" href={`/schedules/new${scheduleQuery(patientId, range)}`}>일정 등록하기</Link></EmptyState>}
     <ul className="candidate-list">{result?.items.map(item => <li key={item.scheduleId}><Link className={`candidate-card candidate-link${item.status === "CANCELLED" ? " is-canceled" : ""}`} href={`/schedules/${encodeURIComponent(item.scheduleId)}${scheduleQuery(patientId, range)}`}>
       <div className="candidate-tags"><span className={`candidate-status ${item.status === "COMPLETED" ? "approved" : item.status === "CANCELLED" ? "canceled" : "pending"}`}>{scheduleStatuses[item.status]}</span><span>{scheduleTypes[item.scheduleType]}</span></div>
       <h2>{item.title}<span aria-hidden="true">›</span></h2><p>{displayScheduleTime(item.startsAt)}</p>
@@ -62,10 +63,10 @@ function Scope({ me }: { me: Me }) {
   }, [care, attempt]);
   const allowed = me.role === "PATIENT" || (care && targets?.some(row => row.patientId === target));
   return <>{care && <section className="candidate-card"><label htmlFor="schedule-patient">일정을 확인할 개인</label>
-    {targets && <AppSelect id="schedule-patient" value={target} onChange={e => router.replace(`/schedules${scheduleQuery(e.target.value, range)}`)}><option value="">개인을 선택해 주세요</option>{targets.map(row => <option key={row.id} value={row.patientId}>{row.counterpartName}</option>)}</AppSelect>}
+    {targets && <AppSelect id="schedule-patient" disabled={!targets.length} value={target} onChange={e => router.replace(`/schedules${scheduleQuery(e.target.value, range)}`)}><option value="">{targets.length ? "개인을 선택해 주세요" : "연결된 개인이 없습니다"}</option>{targets.map(row => <option key={row.id} value={row.patientId}>{row.counterpartName}</option>)}</AppSelect>}
     {!targets && !error && <p role="status">연결 확인 중…</p>}{error && <div role="alert"><p>{error}</p><button className="candidate-button" onClick={() => setAttempt(v => v + 1)}>연결 다시 확인</button></div>}
-    {targets?.length === 0 && <p>연결된 개인이 없어요. <Link href="/account">개인 연결 관리</Link></p>}{!!targets?.length && !allowed && <p>현재 연결된 개인을 선택해 주세요.</p>}
-  </section>}{allowed && <ScheduleList key={`${me.id}:${me.role}:${target ?? "self"}:${range.from}:${range.to}`} patientId={target || undefined} range={range} />}</>;
+    {!!targets?.length && !allowed && <p>현재 연결된 개인을 선택해 주세요.</p>}
+  </section>}{targets?.length === 0 && <EmptyState kind="connection" title="일정을 함께 관리할 분을 연결해 주세요" description="개인과 연결하면 복약 시간과 진료 일정을 함께 확인하고 등록할 수 있어요."><Link className="btn-primary" href="/account">개인 연결 관리</Link></EmptyState>}{allowed && <ScheduleList key={`${me.id}:${me.role}:${target ?? "self"}:${range.from}:${range.to}`} patientId={target || undefined} range={range} />}</>;
 }
 function Body() {
   const { me, loading } = useMe();

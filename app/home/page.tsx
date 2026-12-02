@@ -1,5 +1,6 @@
 "use client";
 import { AppSelect } from "@/components/AppSelect";
+import { FeatureIcon, type FeatureIconName } from "@/components/FeatureIcon";
 
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
@@ -88,12 +89,12 @@ function HomeContent({ me }: { me: Me }) {
       <h2 id="home-shortcuts-title">무엇을 할까요?</h2>
       <div className="home-action-list">
         {[
-          ["✎", caregiver ? "건강 상태 적기" : "내 건강 적기", "오늘 몸 상태를 글이나 음성으로 남겨요", scope("/records")],
-          ["▤", "병원 서류 올리기", "서류를 올리고 쉬운 설명을 확인해요", scope("/documents")],
-          ["▦", "병원 방문", "병원 가는 날과 지난 방문을 확인해요", scope("/timeline")],
-          ["◷", "내 일정", "복약·검사·재진 일정을 관리해요", scope("/schedules")]
+          ["record", caregiver ? "건강 상태 적기" : "내 건강 적기", "오늘 몸 상태를 글이나 음성으로 남겨요", scope("/records")],
+          ["document", "병원 서류 올리기", "서류를 올리고 쉬운 설명을 확인해요", scope("/documents")],
+          ["visit", "병원 방문", "병원 가는 날과 지난 방문을 확인해요", scope("/timeline")],
+          ["schedule", "내 일정", "복약·검사·재진 일정을 관리해요", scope("/schedules")]
         ].map(([icon, title, description, href]) => <Link className="home-action" key={href} href={href}>
-          <span className="home-action-icon" aria-hidden="true">{icon}</span><span><strong>{title === "병원 방문" ? <><span className="standard-copy">병원 방문</span><span className="easy-copy">병원 가는 날</span></> : title}</strong><small>{description}</small></span><span className="home-chevron" aria-hidden="true">›</span>
+          <span className="home-action-icon" aria-hidden="true"><FeatureIcon name={icon as FeatureIconName} /></span><span><strong>{title === "병원 방문" ? <><span className="standard-copy">병원 방문</span><span className="easy-copy">병원 가는 날</span></> : title}</strong><small>{description}</small></span><span className="home-chevron" aria-hidden="true">›</span>
         </Link>)}
       </div>
     </section>
