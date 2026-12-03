@@ -2583,3 +2583,6 @@ textarea.record-area {
 .chat-document-modal .chat-document-option label { grid-column: 1 / -1; }
 .chat-document-modal .chat-document-option strong { white-space: normal; overflow-wrap: anywhere; }
 .chat-document-modal .chat-document-option :is(button, a) { min-height: 44px; display: grid; place-items: center; }
+
+.chat-doc-toggle strong, .chat-document-modal > header strong { word-break: keep-all; }
+.btn-out.document-delete-button { color: var(--danger); border-color: var(--danger); }

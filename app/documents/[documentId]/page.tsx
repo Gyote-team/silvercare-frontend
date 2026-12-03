@@ -390,7 +390,7 @@ export default function AiDocumentDetailPage() {
         <>
           {deleteError ? <p className="msg error">{deleteError}</p> : null}
           <button
-            className="btn-out"
+            className="btn-out document-delete-button"
             type="button"
             style={{ marginTop: 12 }}
             disabled={deleting}
