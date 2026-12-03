@@ -7,13 +7,15 @@ export type Me = {
   role: "PATIENT" | "CAREGIVER" | "PENDING" | "ADMIN";
   status: string;
   inviteCode: string | null;
-  loginProvider: "KAKAO" | "DEMO";
+  loginProvider: "KAKAO" | "NAVER" | "GOOGLE" | "DEMO";
   createdAt: string | null;
 };
 
 export type AuthConfig = {
   kakaoReady: boolean;
   demoLogin: boolean;
+  naverReady?: boolean;
+  googleReady?: boolean;
 };
 
 export type CareRelation = {
@@ -404,7 +406,11 @@ export async function logout() {
 }
 
 export function kakaoLoginUrl() {
-  return `${API_BASE}/oauth2/authorization/kakao`;
+  return socialLoginUrl("kakao");
+}
+
+export function socialLoginUrl(provider: "kakao" | "naver" | "google") {
+  return `${API_BASE}/oauth2/authorization/${provider}`;
 }
 
 export function deleteDocument(documentId: string) {
