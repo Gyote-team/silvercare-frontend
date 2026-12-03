@@ -50,6 +50,8 @@
 .schedule-toolbar { display:flex; gap:12px; margin:18px 0; flex-wrap:wrap; }
 .schedule-toolbar a { flex:1; }
 
+.candidate-button.candidate-danger { color: var(--danger); border-color: var(--danger); }
+
 .schedule-period-filter h2 { margin:0 0 10px; font-size:1.125rem; }
 .schedule-period-dates, .schedule-period-buttons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .schedule-period-dates label { min-width:0; display:grid; gap:8px; }

@@ -2,7 +2,7 @@
 .notification-bell { position: relative; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-subtle); color: var(--text-strong); cursor: pointer; }
 .notification-bell:hover, .notification-bell[aria-expanded="true"] { background: var(--surface-subtle); color: var(--accent); }
 .notification-badge { position: absolute; right: -4px; top: -4px; min-width: 16px; padding: 1px 4px; box-sizing: border-box; border-radius: 10px; background: var(--danger); color: #fff; border: 2px solid #fff; font-size: 0.625rem; line-height: 15px; font-weight: 700; }
-.notification-panel { position: absolute; left: 0; top: 48px; width: min(370px,calc(100vw - 84px)); border-radius: 18px; border: 1px solid var(--line); background: #fff; box-shadow: 0 14px 40px var(--accent-shadow); overflow: hidden; text-align: left; }
+.notification-panel { position: absolute; left: 0; top: 48px; width: min(370px,calc(100vw - 40px)); border-radius: 18px; border: 1px solid var(--line); background: #fff; box-shadow: 0 14px 40px var(--accent-shadow); overflow: hidden; text-align: left; }
 .notification-panel header { display: flex; align-items: center; justify-content: space-between; padding: 18px; border-bottom: 1px solid var(--line); gap: 12px; }
 .notification-panel header strong { display: block; font-size: 1.0625rem; color: var(--text-strong); }
 .notification-panel header span { display: block; margin-top: 4px; font-size: 0.6875rem; color: var(--text-muted); }
