@@ -20,3 +20,14 @@ it("다른 문서가 실패 상태면 이전 문서의 설명과 근거를 남�
   expect(screen.queryByRole("heading", { name: "이전 문서 설명" })).toBeNull();
   expect(screen.getByRole("link", { name: "원문 문서 보기" }).getAttribute("href")).toBe("/original-two");
 });
+
+it("분석만 완료된 문서는 설명 대기 대신 채팅과 원문으로 연결한다", async () => {
+  mocks.status.mockReset();
+  mocks.status.mockResolvedValue({ jobStatus: "NOT_REQUESTED", originalDocumentUrl: "/api/documents/one/original" });
+  render(<Page />);
+  await screen.findByRole("heading", { name: "서류 분석이 완료됐어요" });
+  expect(screen.queryByText("AI 설명 대기 중")).toBeNull();
+  expect(mocks.detail).not.toHaveBeenCalled();
+  expect(screen.getByRole("link", { name: "이 문서로 AI에게 질문하기" }).getAttribute("href")).toBe("/chat?documentId=one");
+  expect(screen.getByRole("link", { name: "원문 문서 보기" }).getAttribute("href")).toBe("/api/documents/one/original");
+});
