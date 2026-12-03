@@ -1,9 +1,13 @@
 "use client";
 
 import { KakaoButton } from "@/components/KakaoButton";
+import { ReactNode } from "react";
+import { socialLoginUrl } from "@/lib/api";
 
 type SocialButtonsProps = {
   kakaoReady?: boolean;
+  naverReady?: boolean;
+  googleReady?: boolean;
   busy?: boolean;
   onBusy?: () => void;
   onSoon?: (name: string) => void;
@@ -11,6 +15,8 @@ type SocialButtonsProps = {
 
 export function SocialButtons({
   kakaoReady = false,
+  naverReady = false,
+  googleReady = false,
   busy = false,
   onBusy,
   onSoon
@@ -18,7 +24,7 @@ export function SocialButtons({
   return (
     <div className="social-stack">
       {kakaoReady ? <KakaoButton label="카카오로 로그인" busy={busy} onBusy={onBusy} /> : null}
-      <button type="button" className="btn btn-naver" onClick={() => onSoon?.("네이버")}>
+      <ProviderButton provider="naver" ready={naverReady} busy={busy} onBusy={onBusy} onSoon={() => onSoon?.("네이버")}>
         <svg className="social-symbol" viewBox="0 0 24 24" aria-hidden="true">
           <path
             fill="#fff"
@@ -26,7 +32,7 @@ export function SocialButtons({
           />
         </svg>
         <span>네이버로 로그인</span>
-      </button>
+      </ProviderButton>
       <button type="button" className="btn btn-apple" onClick={() => onSoon?.("Apple")}>
         <svg className="social-symbol" viewBox="0 0 24 24" aria-hidden="true">
           <path
@@ -36,7 +42,7 @@ export function SocialButtons({
         </svg>
         <span>Apple로 로그인</span>
       </button>
-      <button type="button" className="btn btn-google" onClick={() => onSoon?.("Google")}>
+      <ProviderButton provider="google" ready={googleReady} busy={busy} onBusy={onBusy} onSoon={() => onSoon?.("Google")}>
         <svg className="social-symbol" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285F4" d="M21.6 12.23c0-.74-.07-1.45-.19-2.13H12v4.03h5.4a4.62 4.62 0 0 1-2 3.03v2.5h3.24c1.9-1.75 3-4.33 3-7.43z" />
           <path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.34l-3.24-2.5c-.9.6-2.05.96-3.38.96-2.6 0-4.8-1.76-5.59-4.12H3.06v2.58A10 10 0 0 0 12 22z" />
@@ -44,7 +50,21 @@ export function SocialButtons({
           <path fill="#EA4335" d="M12 5.88c1.47 0 2.79.5 3.82 1.5l2.87-2.87C16.95 2.87 14.7 2 12 2A10 10 0 0 0 3.06 7.43l3.35 2.58C7.2 7.64 9.4 5.88 12 5.88z" />
         </svg>
         <span>Google로 로그인</span>
-      </button>
+      </ProviderButton>
     </div>
   );
+}
+
+function ProviderButton({ provider, ready, busy, onBusy, onSoon, children }: {
+  provider: "naver" | "google";
+  ready: boolean;
+  busy: boolean;
+  onBusy?: () => void;
+  onSoon: () => void;
+  children: ReactNode;
+}) {
+  const className = `btn btn-${provider}${busy ? " is-busy" : ""}`;
+  if (!ready) return <button type="button" className={className} disabled={busy} onClick={onSoon}>{children}</button>;
+  return <a className={className} href={socialLoginUrl(provider)} aria-disabled={busy}
+    onClick={(event) => { if (busy) event.preventDefault(); else onBusy?.(); }}>{children}</a>;
 }

@@ -43,6 +43,13 @@ function ProviderLabel({ me }: { me: Me }) {
       </span>
     );
   }
+  if (me.loginProvider === "NAVER" || me.loginProvider === "GOOGLE") {
+    const naver = me.loginProvider === "NAVER";
+    return <span className="provider-value">
+      <span className="provider-badge" aria-hidden="true">{naver ? "N" : "G"}</span>
+      {naver ? "네이버" : "Google"}
+    </span>;
+  }
   return (
     <span className="provider-value">
       <KakaoSymbol />

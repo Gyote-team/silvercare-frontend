@@ -27,21 +27,23 @@ export function AuthActions({
       {extra}
       {offline ? (
         <p className="warn">
-          서버에 연결하지 못했습니다. backend 폴더에서 run.ps1을 다시 실행한 뒤 이 화면을 새로고침해 주세요.
+          서버에 연결하지 못했습니다. 잠시 후 새로고침해 주세요.
         </p>
       ) : null}
-      {!offline && config && !config.kakaoReady ? (
+      {!offline && config && !config.kakaoReady && !config.naverReady && !config.googleReady ? (
         <p className="warn">
-          카카오 앱 키가 없습니다. backend/README.md를 보고 KAKAO_CLIENT_ID를 넣은 뒤 다시 실행하세요.
+          현재 이용할 수 있는 로그인 수단이 없습니다. 잠시 후 다시 시도해 주세요.
         </p>
       ) : null}
       {soon ? <p className="msg">{soon}</p> : null}
       <SocialButtons
         kakaoReady={Boolean(config?.kakaoReady)}
+        naverReady={Boolean(config?.naverReady)}
+        googleReady={Boolean(config?.googleReady)}
         busy={busy}
         onBusy={onBusy}
         onSoon={(name) =>
-          setSoon(`${name} 로그인은 아직 연결 전입니다. 지금은 카카오로만 들어올 수 있어요.`)
+          setSoon(`${name} 로그인은 준비 중입니다. 다른 로그인 수단을 이용해 주세요.`)
         }
       />
     </section>
