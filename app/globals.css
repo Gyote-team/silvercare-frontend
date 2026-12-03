@@ -50,7 +50,7 @@ a { color: inherit; }
   background: var(--paper);
   border-bottom: 1px solid var(--line);
   position: relative;
-  z-index: 10;
+  z-index: 100;
 }
 
 .app-topbar .brand {
@@ -2574,3 +2574,12 @@ textarea.record-area {
 .chat-use-one-document:hover, .chat-composer .chat-composer-document-button:hover { background: var(--accent-border); }
 .chat-document-modal-done:hover { background: var(--accent-hover); }
 .chat-document-modal :is(button, a):focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+
+/* Popovers stay above chat tools; full-screen dialogs stay above the header. */
+.chat-doc-toggle { flex-wrap: wrap; gap: 8px; }
+.chat-doc-toggle > span:first-child { flex: 1 1 180px; min-width: 0; }
+.chat-doc-toggle small, .chat-doc-toggle .doc-toggle-action { flex-shrink: 0; white-space: nowrap; }
+.chat-document-modal .chat-document-option { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.chat-document-modal .chat-document-option label { grid-column: 1 / -1; }
+.chat-document-modal .chat-document-option strong { white-space: normal; overflow-wrap: anywhere; }
+.chat-document-modal .chat-document-option :is(button, a) { min-height: 44px; display: grid; place-items: center; }

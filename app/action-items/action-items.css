@@ -49,3 +49,5 @@
 .schedule-extra button { border:0; background:transparent; color:#9a4e58; font:inherit; cursor:pointer; }
 .schedule-toolbar { display:flex; gap:12px; margin:18px 0; flex-wrap:wrap; }
 .schedule-toolbar a { flex:1; }
+
+.candidate-button.candidate-danger { color: var(--danger); border-color: var(--danger); }
